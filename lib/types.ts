@@ -1,0 +1,16 @@
+export type ActivityType = 'Food' | 'Sightseeing' | 'Transport' | 'Hotel' | 'Shopping'
+export type WeatherKind = 'sunny' | 'cloudy' | 'overcast' | 'rainy' | 'snowy'
+export type Weather = { kind: WeatherKind; label: string; low: number; high: number; location: string }
+export type Activity = { id: string; time: string; type: ActivityType; location: string; note: string; cost: number }
+export type DailyPlan = { day: number; date: string; weather: Weather; activities: Activity[] }
+export type ChecklistItem = { id: string; item: string; completed: boolean }
+export type Sticker = { id: string; src: string; name: string; x: number; y: number; width: number; height: number; rotation: number; zIndex: number; coordinateSpace?: 'viewport'; kind?: 'library' | 'placed'; pageKey?: string; locked?: boolean }
+export type ReservationType = 'Boarding pass' | 'Flight' | 'Hotel' | 'Car rental' | 'Train' | 'Restaurant' | 'Attraction' | 'Other'
+export type Reservation = { id: string; type: ReservationType; date: string; note: string; fileName?: string; fileDataUrl?: string; createdAt: string }
+export type ShoppingItem = { id: string; name: string; quantity: number; purchased: boolean }
+export type MemberRole = 'planner' | 'companion'
+export type TripMember = { id: string; name: string; email: string; role: MemberRole; status: 'owner' | 'invited' | 'joined' }
+export type Countdown = { title: string; dateTime: string }
+export type EffectKind = 'snow' | 'leaf' | 'star' | 'heart'
+export type UserSettings = { themeColor: string; fontSize: number; effectEnabled: boolean; effectKind: EffectKind; effectSpeed: 'slow' | 'normal' | 'fast'; effectCount: number; activeTripId: string }
+export type Trip = { id: string; title: string; startDate: string; endDate: string; status: 'planning' | 'in-progress' | 'completed'; coverImage: string; dailyItinerary: DailyPlan[]; budget: { total: number }; checklist: ChecklistItem[]; stickers: Sticker[]; reservations: Reservation[]; shopping: ShoppingItem[]; members: TripMember[]; shareEnabled: boolean; shareToken: string; countdown: Countdown | null }

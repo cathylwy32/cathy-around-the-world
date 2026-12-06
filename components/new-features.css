@@ -1,0 +1,562 @@
+.full-button {
+  width: 100%;
+}
+
+/* Heart entry button (top-right on pages + inline in trip detail) */
+.sticker-heart-button {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 38;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--red);
+  border: 1px solid #f0cfd6;
+  box-shadow: 0 8px 20px rgba(188, 0, 45, 0.14);
+  backdrop-filter: blur(10px);
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.sticker-heart-button:hover {
+  transform: translateY(-1px) scale(1.04);
+  background: #fff2f5;
+}
+
+.sticker-heart-button.active {
+  background: var(--red);
+  color: #fff;
+  border-color: var(--red);
+}
+
+.sticker-heart-button.inline {
+  position: static;
+  width: 38px;
+  height: 38px;
+  box-shadow: 0 4px 12px rgba(188, 0, 45, 0.1);
+}
+
+/* Full-page fixed sticker overlay */
+.global-sticker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.global-sticker {
+  position: absolute;
+  transform-origin: center center;
+  user-select: none;
+}
+
+.global-sticker img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.global-sticker-overlay.page-locked .global-sticker {
+  pointer-events: none;
+  cursor: default;
+  outline: none;
+}
+
+.global-sticker-overlay.studio-editable .global-sticker {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 10px;
+}
+
+.global-sticker-overlay.studio-editable .global-sticker:hover {
+  outline: 2px dashed rgba(188, 0, 45, 0.45);
+}
+
+.global-sticker-overlay.studio-editable .global-sticker.selected {
+  outline: 2px solid var(--red);
+  box-shadow: 0 10px 26px rgba(188, 0, 45, 0.16);
+}
+
+.global-sticker-overlay.studio-editable .global-sticker.is-locked {
+  cursor: default;
+}
+
+.global-sticker-overlay.studio-editable .global-sticker.is-locked:hover {
+  outline: 2px dashed rgba(24, 124, 91, 0.5);
+}
+
+.global-sticker-overlay.studio-editable .global-sticker.is-locked.selected {
+  outline: 2px solid #187c5b;
+  box-shadow: 0 8px 22px rgba(24, 124, 91, 0.14);
+}
+
+.global-sticker-overlay.studio-editable .global-sticker.dragging {
+  cursor: grabbing;
+}
+
+.global-sticker-controls {
+  position: absolute;
+  top: -38px;
+  right: 0;
+  display: none;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #e6e9e8;
+  box-shadow: 0 6px 18px rgba(20, 32, 28, 0.14);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.global-sticker:hover .global-sticker-controls,
+.global-sticker.selected .global-sticker-controls {
+  display: flex;
+}
+
+.global-sticker-controls button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: #4d5956;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.global-sticker-controls button:hover {
+  background: #f2f4f3;
+  color: var(--red);
+}
+
+.global-sticker-controls button.pinned {
+  background: #ecfaf3;
+  color: #187c5b;
+}
+
+.global-resize-handle {
+  position: absolute;
+  right: -12px;
+  bottom: -12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--red);
+  color: #fff;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 12px rgba(188, 0, 45, 0.28);
+  cursor: nwse-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+body.sticker-dragging {
+  user-select: none;
+  cursor: grabbing !important;
+}
+
+/* Floating in-page sticker drawer */
+.sticker-drawer {
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  z-index: 42;
+  width: min(350px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #edf0ef;
+  box-shadow: 0 20px 52px rgba(24, 38, 34, 0.16);
+  backdrop-filter: blur(18px);
+}
+
+.sticker-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sticker-drawer-head .eyebrow {
+  margin-bottom: 4px;
+}
+
+.sticker-drawer-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+
+.sticker-drawer-head h3 svg {
+  color: var(--red);
+}
+
+.sticker-drawer-head p {
+  margin-top: 5px;
+  color: #7d8885;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.sticker-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid #eef1f0;
+}
+
+.sticker-drawer-footer .button {
+  flex: 1;
+}
+
+/* Studio page layout */
+.global-studio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.studio-instructions {
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.studio-target-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-page-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6a7572;
+}
+
+.studio-page-select select {
+  padding: 7px 11px;
+  border: 1px solid #e1e6e4;
+  border-radius: 10px;
+  background: #fbfcfc;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.global-sticker-empty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 24px;
+  border: 1px dashed #dce3e0;
+  border-radius: 18px;
+  background: #fbfcfc;
+  color: #7e8a87;
+}
+
+.global-sticker-empty svg {
+  margin: 0 auto;
+  color: var(--red);
+}
+
+.global-sticker-empty h2 {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.global-sticker-empty p {
+  max-width: 440px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.studio-placement-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #ecfaf3;
+  color: #187c5b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Shared sticker library panel */
+.sticker-library-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.sticker-library-panel.compact {
+  flex: 1;
+  overflow: hidden;
+}
+
+.sticker-upload-zone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px dashed #e7b5c0;
+  border-radius: 14px;
+  background: #fff7f9;
+  color: #8b2841;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sticker-upload-zone:hover,
+.sticker-upload-zone.active {
+  background: #ffedf1;
+  border-color: var(--red);
+}
+
+.sticker-upload-zone strong {
+  display: block;
+  font-size: 11px;
+}
+
+.sticker-upload-zone small {
+  display: block;
+  margin-top: 2px;
+  color: #a96778;
+  font-size: 10px;
+}
+
+.sticker-warning {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff2e8;
+  color: #b45309;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sticker-library-list {
+  overflow-y: auto;
+  max-height: 280px;
+  border: 1px solid #eef1f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.sticker-library-panel.compact .sticker-library-list {
+  max-height: 190px;
+}
+
+.sticker-library-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f0f2f1;
+  cursor: grab;
+}
+
+.sticker-library-row:last-child {
+  border-bottom: 0;
+}
+
+.sticker-library-row img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f8fafa;
+  flex: none;
+}
+
+.sticker-library-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #f0c4ce;
+  border-radius: 9px;
+  background: #fff5f7;
+  color: #a30c35;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sticker-add-button:hover {
+  background: #ffe9ee;
+}
+
+.sticker-add-button.added {
+  border-color: #b6dfcf;
+  background: #ecfaf3;
+  color: #187c5b;
+}
+
+.sticker-library-row .mini-action.danger {
+  color: #c27a86;
+}
+
+.empty-mini {
+  padding: 20px 14px;
+  text-align: center;
+  color: #939d9a;
+  font-size: 11px;
+}
+
+.placed-stickers-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.placed-stickers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #677370;
+}
+
+.placed-stickers-bulk {
+  display: flex;
+  gap: 6px;
+}
+
+.mini-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #dce2e0;
+  background: #fff;
+  color: #4f5b58;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.mini-pill-btn.primary {
+  border-color: #b6dfcf;
+  background: #ecfaf3;
+  color: #187c5b;
+}
+
+.placed-stickers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.placed-sticker-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: #f8fafa;
+  border: 1px solid #edf0ef;
+}
+
+.placed-sticker-chip.is-locked {
+  background: #f3fbf7;
+  border-color: #d6efe3;
+}
+
+.placed-sticker-chip img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  cursor: pointer;
+  flex: none;
+}
+
+.placed-sticker-chip .chip-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+@media (max-width: 980px) {
+  .global-studio-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-instructions {
+    min-height: 360px;
+  }
+}
+
+@media (max-width: 720px) {
+  .sticker-heart-button {
+    top: 13px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .sticker-drawer {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 52vh;
+    padding: 14px;
+  }
+}

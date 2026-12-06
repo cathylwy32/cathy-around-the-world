@@ -1,0 +1,13 @@
+{
+  "routes": [
+    { "path": "/", "title": "我的旅程" },
+    { "path": "/trip/:id", "title": "行程規劃" },
+    { "path": "/trip/:id/studio", "title": "旅程貼貼紙" },
+    { "path": "/budget", "title": "預算追蹤" },
+    { "path": "/reservations", "title": "預約管理" },
+    { "path": "/shopping", "title": "購物清單" },
+    { "path": "/share", "title": "分享與角色" },
+    { "path": "/share/:token", "title": "旅程分享邀請" },
+    { "path": "/toolbox", "title": "旅行工具" }
+  ]
+}
