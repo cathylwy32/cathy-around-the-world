@@ -560,3 +560,279 @@ body.sticker-dragging {
     padding: 14px;
   }
 }
+
+/* Home editable note & sidebar trip picker */
+.trip-picker {
+  display: grid;
+  gap: 6px;
+  margin: 0 4px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fbfcfc;
+}
+
+.trip-picker span {
+  color: #98a2a0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.trip-picker select {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editable-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.editable-note-text {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+}
+
+.editable-note-sub {
+  display: flex;
+  margin-top: 9px;
+}
+
+.editable-note-sub .editable-note-text {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #bec7c5;
+}
+
+.note-edit-button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+  flex: none;
+}
+
+.note-edit-button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.editable-note.editing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 480px);
+}
+
+.editable-note.editing input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  outline: 0;
+}
+
+.note-edit-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.note-edit-actions button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Horizontal countdown card */
+.countdown-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 22px 24px;
+  border: 1px solid #edf0ef;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(34, 47, 43, 0.035);
+}
+
+.countdown-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.countdown-head .eyebrow {
+  margin-bottom: 6px;
+}
+
+.countdown-head h2 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.countdown-head p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: #8a9491;
+  font-size: 12px;
+}
+
+.countdown-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.countdown-trip-select {
+  align-self: flex-start;
+  padding: 7px 11px;
+  border: 1px solid #e1e6e4;
+  border-radius: 10px;
+  background: #fbfcfc;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.countdown-numbers {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.countdown-numbers > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  border: 1px solid #edf0ef;
+  border-radius: 16px;
+  background: #f8fafa;
+}
+
+.countdown-numbers strong {
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown-numbers small {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8a9491;
+}
+
+.countdown-numbers i {
+  flex: none;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--red);
+  opacity: 0.55;
+}
+
+.countdown-started {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #ecfaf3;
+  color: #187c5b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.countdown-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.countdown-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #e2e8e5;
+  border-radius: 12px;
+  background: #fbfcfb;
+  color: var(--ink);
+  font-size: 12px;
+  outline: 0;
+}
+
+.countdown-form input:focus {
+  border-color: #eaa0ae;
+  box-shadow: 0 0 0 3px #fff0f3;
+}
+
+@media (max-width: 720px) {
+  .countdown-card {
+    padding: 18px 16px;
+  }
+
+  .countdown-numbers {
+    gap: 6px;
+  }
+
+  .countdown-numbers > div {
+    padding: 10px 4px;
+    border-radius: 12px;
+  }
+
+  .countdown-numbers strong {
+    font-size: 20px;
+  }
+
+  .countdown-numbers small {
+    font-size: 10px;
+  }
+
+  .countdown-numbers i {
+    font-size: 15px;
+  }
+
+  .countdown-form {
+    grid-template-columns: 1fr;
+  }
+
+  .editable-note-text {
+    font-size: 20px;
+  }
+}
