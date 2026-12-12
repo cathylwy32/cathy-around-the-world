@@ -1,8 +1,11 @@
-// 內置手帳貼紙庫：全部以 inline SVG 生成 data URL，唔需要外部圖片。
-// 每張都係細檔案（約 0.5–2 KB），貼好多張都唔會輕易爆 localStorage；
+// 內置手帳貼紙庫：大部分以 inline SVG 生成 data URL，唔需要外部圖片；
+// 「日系插畫」分類係水彩插畫圖檔，放喺 public/stickers/japan/（WebP 內容
+// 包喺 SVG 檔入面，方便經 GitHub connector 以文字檔推送），
+// src 用公開路徑引用（貼上頁面時 store 只保存路徑字串，一樣細）。
+// 每張都係細檔案，貼好多張都唔會輕易爆 localStorage；
 // 只有真正貼咗上頁面嗰張先會經 store 保存，成個庫唔會塞入 localStorage。
 
-export type PresetStickerCategory = 'travel' | 'tape' | 'stamp' | 'cute' | 'food'
+export type PresetStickerCategory = 'japan' | 'travel' | 'tape' | 'stamp' | 'cute' | 'food'
 
 export type PresetSticker = {
   id: string
@@ -14,6 +17,7 @@ export type PresetSticker = {
 }
 
 export const PRESET_STICKER_CATEGORIES: { id: PresetStickerCategory; label: string }[] = [
+  { id: 'japan', label: '日系插畫' },
   { id: 'travel', label: '旅行' },
   { id: 'tape', label: '和紙膠帶' },
   { id: 'stamp', label: '印章標籤' },
@@ -184,9 +188,29 @@ function label(id: string, name: string, value: string, bg: string, fg: string, 
   return preset(id, name, 'stamp', 152, 76, body, 180, 90)
 }
 
+// ---- 日系插畫（水彩圖檔） ---------------------------------------------------
+
+function japanSticker(slug: string, name: string, width: number, height: number): PresetSticker {
+  return { id: `preset-${slug}`, name, category: 'japan', src: `/stickers/japan/${slug}.svg`, width, height }
+}
+
 // ---- 貼紙清單 -------------------------------------------------------------
 
 export const PRESET_STICKERS: PresetSticker[] = [
+  // 日系插畫
+  japanSticker('maneki-neko', '招財貓', 136, 170),
+  japanSticker('mt-fuji', '富士山櫻花', 144, 170),
+  japanSticker('torii', '鳥居', 152, 167),
+  japanSticker('daruma', '達摩', 132, 171),
+  japanSticker('dango', '三色糰子', 126, 178),
+  japanSticker('matcha-icecream', '抹茶雪糕', 122, 178),
+  japanSticker('taiyaki', '鯛魚燒', 160, 152),
+  japanSticker('onigiri', '飯糰', 152, 158),
+  japanSticker('shinkansen', '新幹線', 160, 149),
+  japanSticker('onsen', '溫泉木桶', 146, 169),
+  japanSticker('shiba', '柴犬', 136, 169),
+  japanSticker('omamori', '開運御守', 142, 167),
+
   // 旅行
   preset('plane', '飛機', 'travel', 128, 104,
     `<path d="M12 78 Q56 42 102 28 Q116 24 111 36 Q88 62 46 84 L32 100 L25 84 L11 88 Z" fill="#ffffff" ${O}/>` +
