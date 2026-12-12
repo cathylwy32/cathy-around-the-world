@@ -27,3 +27,6 @@ pnpm-debug.log*
 
 # vercel / typescript
 .vercel
+
+# local shared-trip fallback storage
+.data/

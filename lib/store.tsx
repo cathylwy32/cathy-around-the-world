@@ -1,8 +1,10 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { initialTrips } from './data'
 import { defaultSettings } from './settings'
+import { mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
+import { SharedSyncError, fetchSharedTrip, pushSharedTrip, type SharedRecordResponse } from './shared-sync'
 import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker, Trip, TripMember, UserSettings } from './types'
 
 const STORAGE_KEY = 'japantrip-trips-v1'
@@ -52,6 +54,9 @@ type TripContextValue = {
   selectedStickerId: string | null; setSelectedStickerId: (id: string | null) => void
   studioTargetPage: string | null; setStudioTargetPage: (page: string | null) => void
   storageWarning: string | null
+  sharedStatus: Record<string, { state: 'synced' | 'syncing' | 'error' | 'readonly'; message: string }>
+  sharedNotice: string | null
+  importSharedTrip: (record: SharedRecordResponse, role: 'editor' | 'viewer') => string
   addTrip: (input: Pick<Trip, 'title' | 'startDate' | 'endDate' | 'coverImage'>) => Trip; updateTrip: (id: string, patch: Partial<Trip>) => void; deleteTrip: (id: string) => void; getTrip: (id: string) => Trip | undefined
   addActivity: (tripId: string, day: number, activity: Omit<Activity, 'id'>) => void; updateActivity: (tripId: string, day: number, activityId: string, patch: Partial<Activity>) => void; deleteActivity: (tripId: string, day: number, activityId: string) => void; reorderActivities: (tripId: string, day: number, sourceIndex: number, destinationIndex: number) => void
   toggleChecklist: (tripId: string, itemId: string) => void; addChecklist: (tripId: string, item: string) => void; deleteChecklist: (tripId: string, itemId: string) => void
@@ -87,12 +92,171 @@ export function TripProvider({ children }: { children: ReactNode }) {
     }
   }, [trips, settings, hydrated])
 
+  const [sharedStatus, setSharedStatus] = useState<TripContextValue['sharedStatus']>({})
+  const [sharedNotice, setSharedNotice] = useState<string | null>(null)
+  const tripsRef = useRef<Trip[]>(trips)
+  tripsRef.current = trips
+  const baselineRef = useRef(new Map<string, string>())
+  const pushingRef = useRef(new Set<string>())
+  const pushTimersRef = useRef(new Map<string, number>())
+
+  useEffect(() => {
+    if (!sharedNotice) return
+    const timer = window.setTimeout(() => setSharedNotice(null), 7000)
+    return () => window.clearTimeout(timer)
+  }, [sharedNotice])
+
+  // ---- Cloud sharing sync engine -------------------------------------
+  // Local edits debounce-push; a 5s poll pulls friends' changes.
+  // Conflicts (409) apply the latest cloud version with a visible notice
+  // instead of silently overwriting either side.
+  useEffect(() => {
+    if (!hydrated) return
+
+    const setStatus = (tripId: string, state: 'synced' | 'syncing' | 'error' | 'readonly', message: string) =>
+      setSharedStatus((current) => ({ ...current, [tripId]: { state, message } }))
+
+    const applyRemote = (local: Trip, record: SharedRecordResponse, notice?: string) => {
+      const merged = mergeRemoteTrip(local, record.trip)
+      merged.sharedVersion = record.version
+      merged.sharedViewOnly = record.viewOnly
+      merged.sharedRole = local.sharedRole === 'owner' ? 'owner' : record.viewOnly ? 'viewer' : 'editor'
+      baselineRef.current.set(record.token, sharedTripFingerprint(merged))
+      setTrips((current) => current.map((trip) => (trip.id === local.id ? merged : trip)))
+      setStatus(local.id, record.viewOnly && merged.sharedRole !== 'owner' ? 'readonly' : 'synced', record.viewOnly && merged.sharedRole !== 'owner' ? '唯讀模式' : '已同步 · 剛剛')
+      if (notice) setSharedNotice(notice)
+    }
+
+    const pushTrip = async (snapshot: Trip) => {
+      const token = snapshot.sharedToken
+      if (!token || pushingRef.current.has(token)) return
+      pushingRef.current.add(token)
+      setStatus(snapshot.id, 'syncing', '同步中…')
+      try {
+        const record = await pushSharedTrip(snapshot)
+        baselineRef.current.set(token, sharedTripFingerprint(snapshot))
+        setTrips((current) => current.map((trip) => trip.sharedToken === token ? { ...trip, sharedVersion: record.version, sharedViewOnly: record.viewOnly } : trip))
+        setStatus(snapshot.id, 'synced', '已同步 · 剛剛')
+      } catch (error) {
+        if (error instanceof SharedSyncError && error.status === 409 && error.record) {
+          const local = tripsRef.current.find((trip) => trip.sharedToken === token) || snapshot
+          applyRemote(local, error.record, '朋友剛剛更新咗行程，已載入最新版本；你啱啱嘅改動可能要重做一次。')
+        } else if (error instanceof SharedSyncError && error.status === 403) {
+          try {
+            const record = await fetchSharedTrip(token)
+            const local = tripsRef.current.find((trip) => trip.sharedToken === token) || snapshot
+            applyRemote(local, record, '這趟旅程已改為唯讀，你嘅改動未有儲存。')
+          } catch { setStatus(snapshot.id, 'readonly', '唯讀模式') }
+        } else if (error instanceof SharedSyncError && error.status === 404) {
+          setTrips((current) => current.map((trip) => trip.sharedToken === token ? { ...trip, sharedToken: undefined, sharedVersion: undefined, sharedRole: undefined, sharedViewOnly: undefined, ownerSecret: undefined } : trip))
+          baselineRef.current.delete(token)
+          setSharedNotice('分享已停止，行程會保留喺你嘅裝置。')
+        } else {
+          setStatus(snapshot.id, 'error', '同步失敗，稍後會自動再試')
+        }
+      } finally {
+        pushingRef.current.delete(token)
+      }
+    }
+
+    const canPush = (trip: Trip) =>
+      Boolean(trip.sharedToken) && trip.sharedRole !== 'viewer' && !(trip.sharedViewOnly && trip.sharedRole !== 'owner')
+
+    // Watch local edits -> debounce push. Viewers get reverted to cloud.
+    trips.forEach((trip) => {
+      if (!trip.sharedToken) return
+      const fingerprint = sharedTripFingerprint(trip)
+      const baseline = baselineRef.current.get(trip.sharedToken)
+      if (baseline === undefined) {
+        baselineRef.current.set(trip.sharedToken, fingerprint)
+        return
+      }
+      if (fingerprint === baseline) return
+      if (!canPush(trip)) {
+        if (!pushingRef.current.has(trip.sharedToken)) {
+          pushingRef.current.add(trip.sharedToken)
+          fetchSharedTrip(trip.sharedToken)
+            .then((record) => applyRemote(trip, record, '這趟旅程是唯讀，改動未有儲存。'))
+            .catch(() => setStatus(trip.id, 'readonly', '唯讀模式'))
+            .finally(() => pushingRef.current.delete(trip.sharedToken as string))
+        }
+        return
+      }
+      const existing = pushTimersRef.current.get(trip.sharedToken)
+      if (existing) window.clearTimeout(existing)
+      const token = trip.sharedToken
+      pushTimersRef.current.set(token, window.setTimeout(() => {
+        const latest = tripsRef.current.find((item) => item.sharedToken === token)
+        if (latest) void pushTrip(latest)
+      }, 1500))
+    })
+
+    // Poll for friends' changes.
+    const poll = async () => {
+      for (const trip of tripsRef.current) {
+        if (!trip.sharedToken || pushingRef.current.has(trip.sharedToken)) continue
+        try {
+          const record = await fetchSharedTrip(trip.sharedToken)
+          const local = tripsRef.current.find((item) => item.sharedToken === trip.sharedToken)
+          if (!local) continue
+          if (record.version > (local.sharedVersion ?? 0)) {
+            const dirty = sharedTripFingerprint(local) !== baselineRef.current.get(trip.sharedToken)
+            if (dirty && canPush(local)) {
+              void pushTrip(local) // will 409 and apply latest with a notice
+            } else if (!dirty) {
+              applyRemote(local, record, '朋友更新咗行程，已同步最新版本。')
+            }
+          } else {
+            const dirty = sharedTripFingerprint(local) !== baselineRef.current.get(trip.sharedToken)
+            if (dirty && canPush(local)) void pushTrip(local)
+          }
+        } catch (error) {
+          if (error instanceof SharedSyncError && error.status === 404) {
+            setTrips((current) => current.map((item) => item.sharedToken === trip.sharedToken ? { ...item, sharedToken: undefined, sharedVersion: undefined, sharedRole: undefined, sharedViewOnly: undefined, ownerSecret: undefined } : item))
+            baselineRef.current.delete(trip.sharedToken)
+            setSharedNotice('分享已停止，行程會保留喺你嘅裝置。')
+          }
+        }
+      }
+    }
+    const interval = window.setInterval(() => { void poll() }, 5000)
+    return () => window.clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trips, hydrated])
+
   const value = useMemo<TripContextValue>(() => {
     const updateTrip = (id: string, patch: Partial<Trip>) => setTrips((current) => current.map((trip) => trip.id === id ? { ...trip, ...patch } : trip))
     const editNested = (tripId: string, fn: (trip: Trip) => Trip) => setTrips((current) => current.map((trip) => trip.id === tripId ? fn(trip) : trip))
     return {
       trips, settings, updateSettings: (patch) => setSettings((current) => ({ ...current, ...patch })), resetSettings: () => setSettings(defaultSettings), updateTrip, getTrip: (id) => trips.find((trip) => trip.id === id),
-      stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, storageWarning,
+      stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, storageWarning, sharedStatus, sharedNotice,
+      importSharedTrip: (record, role) => {
+        const existing = trips.find((trip) => trip.sharedToken === record.token)
+        if (existing) {
+          const merged = mergeRemoteTrip(existing, record.trip)
+          merged.sharedVersion = record.version
+          merged.sharedViewOnly = record.viewOnly
+          merged.sharedRole = existing.sharedRole === 'owner' ? 'owner' : role
+          baselineRef.current.set(record.token, sharedTripFingerprint(merged))
+          setTrips((current) => current.map((trip) => trip.id === existing.id ? merged : trip))
+          setSettings((current) => ({ ...current, activeTripId: existing.id }))
+          return existing.id
+        }
+        const idTaken = trips.some((trip) => trip.id === record.trip.id)
+        const imported = withDefaults({
+          ...record.trip,
+          id: idTaken ? makeUniqueId('shared-trip') : record.trip.id,
+          stickers: [],
+        })
+        imported.sharedToken = record.token
+        imported.sharedVersion = record.version
+        imported.sharedViewOnly = record.viewOnly
+        imported.sharedRole = role
+        baselineRef.current.set(record.token, sharedTripFingerprint(imported))
+        setTrips((current) => [imported, ...current])
+        setSettings((current) => ({ ...current, activeTripId: imported.id }))
+        return imported.id
+      },
       addTrip: (input) => { const newTrip = withDefaults({ id: makeUniqueId('trip'), ...input, status: 'planning', budget: { total: 200000 }, dailyItinerary: makeDays(input.startDate, input.endDate), checklist: [], countdown: null, shareToken: makeUniqueId('share') }); setTrips((current) => [newTrip, ...current]); return newTrip },
       deleteTrip: (id) => setTrips((current) => current.filter((trip) => trip.id !== id)),
       addActivity: (tripId, day, activity) => editNested(tripId, (trip) => ({ ...trip, dailyItinerary: trip.dailyItinerary.map((plan) => plan.day !== day ? plan : { ...plan, activities: [...plan.activities, { ...activity, id: makeUniqueId('activity') }].sort((a, b) => a.time.localeCompare(b.time)) }) })),
@@ -116,7 +280,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
       updateMember: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, members: trip.members.map((member) => member.id === id ? { ...member, ...patch } : member) })),
       removeMember: (tripId, id) => editNested(tripId, (trip) => ({ ...trip, members: trip.members.filter((member) => member.id !== id) })),
     }
-  }, [trips, settings, stickerEditOpen, selectedStickerId, studioTargetPage, storageWarning])
+  }, [trips, settings, stickerEditOpen, selectedStickerId, studioTargetPage, storageWarning, sharedStatus, sharedNotice])
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>
 }
 export function useTrips() { const context = useContext(TripContext); if (!context) throw new Error('useTrips must be used inside TripProvider'); return context }

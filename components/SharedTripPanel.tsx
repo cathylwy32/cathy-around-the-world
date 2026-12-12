@@ -1,0 +1,178 @@
+'use client'
+
+import { Check, Cloud, Copy, Eye, Link2, Lock, UsersRound } from 'lucide-react'
+import { useState } from 'react'
+import { useTrips } from '@/lib/store'
+import {
+  createSharedTrip,
+  getDisplayName,
+  inviteUrl,
+  setDisplayName,
+  setSharedViewOnly,
+  stopSharedTrip,
+} from '@/lib/shared-sync'
+import type { Trip } from '@/lib/types'
+
+/**
+ * Cloud sharing panel: invite friends with a link (no login), toggle
+ * view-only, stop sharing. Used on the share page and trip page.
+ */
+export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact?: boolean }) {
+  const { updateTrip, sharedStatus, sharedNotice } = useTrips()
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [ownerName, setOwnerName] = useState(() => getDisplayName())
+
+  const isShared = Boolean(trip.sharedToken)
+  const isOwner = trip.sharedRole === 'owner'
+  const isViewer = trip.sharedRole === 'viewer' || (trip.sharedViewOnly && !isOwner)
+  const link = trip.sharedToken ? inviteUrl(trip.sharedToken) : ''
+  const status = sharedStatus[trip.id]
+
+  const startSharing = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const name = ownerName.trim() || '旅程主人'
+      setDisplayName(name)
+      const record = await createSharedTrip(trip, name)
+      updateTrip(trip.id, {
+        members: record.trip.members,
+        sharedToken: record.token,
+        sharedVersion: record.version,
+        sharedRole: 'owner',
+        sharedViewOnly: record.viewOnly,
+        ownerSecret: record.ownerSecret,
+        shareEnabled: true,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '未能開始分享，請稍後再試。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      setError('未能自動複製，請手動複製上方連結。')
+    }
+  }
+
+  const toggleViewOnly = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const record = await setSharedViewOnly(trip, !trip.sharedViewOnly)
+      updateTrip(trip.id, { sharedViewOnly: record.viewOnly, sharedVersion: record.version })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '未能更改設定。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const stopSharing = async () => {
+    if (!window.confirm('確定要停止分享？朋友嘅邀請連結會即刻失效，雲端副本會刪除；你裝置上嘅行程會保留。')) return
+    setBusy(true)
+    setError(null)
+    try {
+      await stopSharedTrip(trip)
+      updateTrip(trip.id, {
+        sharedToken: undefined,
+        sharedVersion: undefined,
+        sharedRole: undefined,
+        sharedViewOnly: undefined,
+        ownerSecret: undefined,
+        shareEnabled: false,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '未能停止分享。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!isShared) {
+    return (
+      <section className={`panel shared-panel ${compact ? 'compact' : ''}`}>
+        <div className="panel-heading">
+          <div>
+            <h2><UsersRound size={17} /> 邀請朋友一齊 plan</h2>
+            <p>產生一條邀請連結，朋友開連結就可以一齊編輯呢趟行程，唔使登入。大家改嘅嘢會自動同步。</p>
+          </div>
+        </div>
+        <div className="shared-start-row">
+          <input
+            value={ownerName}
+            onChange={(event) => setOwnerName(event.target.value)}
+            placeholder="你嘅名字（朋友會見到）"
+            maxLength={40}
+            aria-label="你嘅名字"
+          />
+          <button type="button" className="button primary" disabled={busy} onClick={startSharing}>
+            <Link2 size={16} />{busy ? '建立緊…' : '建立邀請連結'}
+          </button>
+        </div>
+        <p className="muted-small">行程、預算、購物同檢查清單會同步；貼紙同預約 PDF 留喺各自裝置，唔會上雲端。</p>
+        {error && <div className="form-error" role="alert">{error}</div>}
+      </section>
+    )
+  }
+
+  return (
+    <section className={`panel shared-panel ${compact ? 'compact' : ''}`}>
+      <div className="panel-heading">
+        <div>
+          <h2><Cloud size={17} /> 雲端分享中{isViewer ? '（唯讀）' : ''}</h2>
+          <p>
+            {isOwner
+              ? '朋友開下面條連結就可以一齊編輯，改動會自動同步。'
+              : isViewer
+                ? '你而家係唯讀模式，可以睇行程但唔可以修改。'
+                : '你同朋友一齊編輯緊呢趟行程，改動會自動同步。'}
+          </p>
+        </div>
+        <span className="status-pill share-on"><span className="status-dot" />{status?.message || '已同步'}</span>
+      </div>
+
+      <div className="share-link-box">
+        <Link2 size={17} />
+        <span>{link}</span>
+        <button type="button" onClick={copyLink} aria-label="複製邀請連結">
+          {copied ? <Check size={16} /> : <Copy size={16} />}
+        </button>
+      </div>
+      {copied && <p className="muted-small">已複製，send 俾朋友就得。</p>}
+
+      <div className="shared-members">
+        <strong><UsersRound size={14} /> 一齊 plan 嘅朋友</strong>
+        <div className="shared-member-chips">
+          {trip.members.map((member) => (
+            <span key={member.id} className="shared-member-chip">
+              {member.name}{member.status === 'owner' ? '（主人）' : ''}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {isOwner && (
+        <div className="shared-owner-actions">
+          <button type="button" className="button ghost" disabled={busy} onClick={toggleViewOnly}>
+            {trip.sharedViewOnly ? <><Eye size={15} />改返可以編輯</> : <><Lock size={15} />改為唯讀</>}
+          </button>
+          <button type="button" className="button ghost danger" disabled={busy} onClick={stopSharing}>
+            停止分享
+          </button>
+        </div>
+      )}
+      <p className="muted-small">貼紙同預約 PDF 留喺各自裝置，唔會同步；其餘行程內容會自動同步俾所有人。</p>
+      {sharedNotice && <div className="shared-notice" role="status">{sharedNotice}</div>}
+      {error && <div className="form-error" role="alert">{error}</div>}
+    </section>
+  )
+}

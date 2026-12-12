@@ -37,9 +37,11 @@
 - [x] 路線段顯示邏輯改版：連續活動卡之間一律顯示路線段（交通→住宿如機場去酒店、中間有交通活動都顯示），只有通票/車票類交通卡（東京地鐵一日券等）唔當節點、路段跨過佢連接前後真地點；「A → B」交通卡以 B 為節點；相同地點不顯示。
 - [x] 相片貼紙製作器：貼紙工作室頂部「用自己的相整貼紙」（`components/PhotoStickerMaker.tsx` + `lib/photo-sticker.ts`，純 client canvas、無新 dependency）：揀相後即時預覽，6 款形狀（圓形/圓角方形/拱門/心形/星形/即影即有）、拖動取景 + 縮放 slider、白邊粗幼、4 款半透明和紙膠帶、即影即有手寫 caption；輸出 WebP/PNG 約 480-640px、目標 <200KB，「貼到此頁」同時存入素材庫，手機觸控可用。
 
+- [x] 朋友一齊 plan 同一趟行程（雲端分享編輯）：邀請連結 `/join/<token>`，朋友唔使登入、入名加入後一齊編輯，改動 debounce 自動同步 + 5 秒 poll 拉取，version 衝突 409 套用最新版並提示（唔靜靜覆蓋）。Server `app/api/shared` 用 private Vercel Blob（`cathy-shared-trips`，`BLOB_READ_WRITE_TOKEN`）儲存，本機無 token 時 fallback `.data/shared/` 檔案；token 192-bit 隨機、owner 密鑰只存 hash、主人可改唯讀/停止分享（刪雲端副本）。同步行程/預算/購物/檢查清單/預約 metadata/成員；貼紙同預約 PDF 留喺各自裝置唔上雲端。唯讀模式行程頁擋增刪改拖曳，server 403 做後盾。
+
 ## 尚待 Cathy 決定／未做
 
 - [ ] 是否 commit 並 push 上 GitHub（目前只留在本機 working tree）。
 - [ ] 是否部署上線（例如 Vercel / Docker 主機）；部署後分享連結才可給其他裝置開啟。
-- [ ] 跨裝置同步、登入、真正寄出邀請電郵、按角色限制權限：需要後端資料庫與權限檢查，目前仍是 localStorage 本機模式，介面內已標示。
+- [ ] 登入帳戶、真正寄出邀請電郵：未做（雲端分享用邀請連結，唔使登入）。
 - [ ] 每日行程側欄的天氣圖示/溫度仍是建立旅程時的示意值；真實天氣以行程頁上方「目的地天氣同步」為準。

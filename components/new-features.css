@@ -1616,3 +1616,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     min-height: 44px;
   }
 }
+
+/* Cloud sharing: invite friends to plan the same trip */
+.shared-panel { margin-bottom: 23px; }
+.share-grid .shared-panel { margin-bottom: 0; }
+.shared-panel.compact { padding: 18px; }
+.shared-panel .panel-heading h2 { display: flex; align-items: center; gap: 7px; }
+.shared-panel .panel-heading h2 svg { color: var(--red); }
+.shared-start-row { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 10px; }
+.shared-start-row input { flex: 1 1 200px; min-height: 42px; padding: 10px 12px; border: 1px solid #e2e8e5; border-radius: 11px; background: #fbfcfb; font-size: 13px; outline: 0; }
+.shared-start-row input:focus { border-color: #eaa0ae; box-shadow: 0 0 0 3px #fff0f3; }
+.shared-start-row .button { min-height: 42px; }
+.shared-members { margin-top: 14px; }
+.shared-members strong { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #687471; }
+.shared-member-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.shared-member-chip { padding: 6px 11px; border-radius: 99px; background: #fff0f3; color: #873246; font-size: 11px; font-weight: 600; }
+.shared-owner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.shared-owner-actions .button { min-height: 40px; }
+.shared-owner-actions .button.danger { color: var(--red); }
+.shared-notice { margin: 0 0 18px; padding: 12px 14px; border: 1px solid #bfe6d5; border-radius: 13px; background: #eaf8f2; color: #14664a; font-size: 12px; line-height: 1.6; }
+.shared-panel .shared-notice { margin: 13px 0 0; }
+.join-wrap { max-width: 640px; }
+.join-panel { padding: 30px; }
+.join-panel h1 { font-size: 28px; letter-spacing: -.04em; margin-bottom: 10px; }
+.join-panel p { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: #596562; line-height: 1.7; }
+.join-panel .join-meta { color: var(--red); font-weight: 700; }
+.join-name-label { display: grid; gap: 8px; margin-top: 20px; color: #687471; font-size: 12px; font-weight: 600; }
+.join-name-label input { min-height: 46px; padding: 11px 13px; border: 1px solid #e2e8e5; border-radius: 12px; background: #fbfcfb; font-size: 15px; outline: 0; }
+.join-name-label input:focus { border-color: #eaa0ae; box-shadow: 0 0 0 3px #fff0f3; }
+.join-button { width: 100%; min-height: 48px; margin-top: 18px; font-size: 14px; }
+@media (max-width: 720px) {
+  .shared-start-row .button { flex: 1 1 100%; }
+  .shared-owner-actions .button { flex: 1 1 auto; }
+  .join-panel { padding: 22px; }
+}

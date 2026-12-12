@@ -8,6 +8,7 @@ import { ActivityCard } from '@/components/ActivityCard'
 import { RouteSegment } from '@/components/RouteSegment'
 import { routeSegmentsForDay } from '@/lib/route-utils'
 import { ActivityModal } from '@/components/Modals'
+import { SharedTripPanel } from '@/components/SharedTripPanel'
 import { StickerHeartButton } from '@/components/StickerHeartButton'
 import { WeatherSyncCard } from '@/components/WeatherSyncCard'
 import { formatDate, WeatherIcon } from '@/components/WeatherIcon'
@@ -32,6 +33,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
   const plan = trip.dailyItinerary.find((item) => item.day === selectedDay) || trip.dailyItinerary[0]
   if (!plan) return <div className="page-wrap"><button className="back-link" onClick={() => router.push('/')}><ArrowLeft size={15} />回到我的旅程</button><div className="empty-state"><h3>這趟旅程還沒有日期</h3><p>請先補上旅程日期，再開始安排每日行程。</p></div></div>
 
+  const isViewer = trip.sharedRole === 'viewer' || Boolean(trip.sharedViewOnly && trip.sharedRole !== 'owner')
   const routeSegments = routeSegmentsForDay(plan.activities)
   const dayReservations = trip.reservations.filter((item) => item.date === plan.date)
   const defaultCity = trip.dailyItinerary.find((item) => item.weather.location)?.weather.location || ''
@@ -54,6 +56,8 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
       </div>
 
       <WeatherSyncCard tripId={trip.id} defaultCity={defaultCity} />
+      <SharedTripPanel trip={trip} compact />
+      {isViewer && <div className="shared-notice" role="status">唯讀模式：你可以睇呢趟行程，但唔可以修改。想一齊 plan 就叫旅程主人改返可以編輯。</div>}
 
       <div className="planner-layout">
         <aside className="day-panel">
@@ -82,7 +86,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                     {routeSegments[index] && (
                       <RouteSegment from={routeSegments[index]!.from} to={routeSegments[index]!.to} city={plan.weather.location || defaultCity} />
                     )}
-                    <Draggable draggableId={activity.id} index={index}>
+                    <Draggable draggableId={activity.id} index={index} isDragDisabled={isViewer}>
                       {(dragProvided, snapshot) => (
                         <div className="timeline-item" ref={dragProvided.innerRef} {...dragProvided.draggableProps}>
                           <div className="timeline-time">{activity.time}</div>
@@ -91,7 +95,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                             <ActivityCard
                               activity={activity}
                               previousLocation={index > 0 ? plan.activities[index - 1].location : null}
-                              actions={(
+                              actions={isViewer ? undefined : (
                                 <div className="activity-actions">
                                   <span className="drag-handle" {...dragProvided.dragHandleProps} aria-label="拖曳排序"><GripVertical size={16} /></span>
                                   <button className="mini-action" aria-label={`編輯${activity.location}`} onClick={() => { setEditingActivity(activity); setModalOpen(true) }}><Pencil size={14} /></button>
@@ -106,7 +110,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                     </Fragment>
                   )) : <div className="empty-state"><h3>這天還沒有安排</h3><p>先放進一個想去的地方，讓路線開始長出來。</p></div>}
                   {provided.placeholder}
-                  <div className="add-activity-row"><span className="add-activity-line" /><button className="add-link" onClick={() => { setEditingActivity(null); setModalOpen(true) }}><Plus size={15} />新增活動</button><span className="add-activity-line" /></div>
+                  {!isViewer && <div className="add-activity-row"><span className="add-activity-line" /><button className="add-link" onClick={() => { setEditingActivity(null); setModalOpen(true) }}><Plus size={15} />新增活動</button><span className="add-activity-line" /></div>}
                 </div>
               )}
             </Droppable>

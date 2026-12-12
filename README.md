@@ -49,8 +49,10 @@ docker run --rm -p 3000:3000 cathy-around-the-world
 - **預約管理**（`/reservations`）：類型／日期／備註／PDF（上限約 2.5 MB），
   支援排序、PDF 下載與內嵌預覽。
 - **購物清單**（`/shopping`）：商品名稱與數量，待購／已購切換。
-- **分享與角色**（`/share`、`/share/[token]`）：開啟／停止分享、複製完整分享連結、
-  旅伴名單與角色；分享檢視頁顯示完整行程，交通活動同樣附 Google Maps 路線連結。
+- **朋友一齊 plan**（`/share`、`/join/<token>`）：主人建立邀請連結，朋友唔使登入、
+  入名加入後一齊編輯同一趟行程，改動自動同步（debounce 推送 + 每 5 秒拉取，
+  同時改同一處會載入最新版本並提示）。主人可改為唯讀或停止分享。
+  `/share/[token]` 唯讀檢視頁顯示完整行程，交通活動同樣附 Google Maps 路線連結。
 - **旅行工具**（`/toolbox`）：出發前檢查清單；**實時匯率換算**支援 15 種幣別
   （HKD、USD、CNY、JPY、KRW、TWD、THB、SGD、MYR、VND、PHP、EUR、GBP、AUD、CAD），
   載入自動同步、每 60 秒自動刷新、可手動刷新與一按交換幣別，並顯示匯率、來源與更新時間。
@@ -64,9 +66,12 @@ docker run --rm -p 3000:3000 cathy-around-the-world
   首頁句子在 `cathy-world-note-v1` / `cathy-world-subnote-v1`；
   天氣自訂城市按旅程保存在 `cathy-world-weather-city-<tripId>`；
   匯率幣別選擇在 `cathy-world-fx-selection-v1`。
-- 因此資料**只存在該瀏覽器／裝置**：清除瀏覽器資料會遺失，分享連結亦只能在
-  已保存該旅程的瀏覽器開啟。要跨裝置同步、真正寄出邀請電郵或按角色限制權限，
-  需要接上登入、資料庫與伺服器權限檢查（目前未做，介面內亦有標示）。
+- 未分享的旅程**只存在該瀏覽器／裝置**：清除瀏覽器資料會遺失。
+- 已雲端分享的旅程會另存一份到 private Vercel Blob（`shared/<token>.json`，
+  需要 `BLOB_READ_WRITE_TOKEN`；本機開發無 token 時改存 `.data/shared/`）。
+  同步內容包括行程、預算、購物、檢查清單、預約 metadata 與成員；
+  **貼紙與預約 PDF 不上雲端**，留在各自裝置。任何人持有邀請連結都可以
+  加入編輯（唯讀模式除外），請只分享給信任的朋友；主人可隨時停止分享並刪除雲端副本。
 - 貼紙圖片與預約 PDF 會佔用 `localStorage` 空間（一般約 5 MB）；空間不足時 app 會顯示警告。
 
 ## 外部資料來源
