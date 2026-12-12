@@ -1,7 +1,7 @@
 import type { BackgroundWeatherMode, Trip, WeatherKind } from './types'
 
 /** Animated background effects (manual choices + what auto resolves to). */
-export type BackgroundEffect = 'sunny' | 'snowy' | 'rainbow' | 'rainy' | 'cloudy' | 'aurora'
+export type BackgroundEffect = 'sunny' | 'snowy' | 'rainbow' | 'rainy' | 'cloudy' | 'aurora' | 'shirakawa'
 
 export const BACKGROUND_WEATHER_OPTIONS: Array<{ mode: BackgroundWeatherMode; label: string }> = [
   { mode: 'auto', label: '自動（跟目的地天氣）' },
@@ -11,6 +11,7 @@ export const BACKGROUND_WEATHER_OPTIONS: Array<{ mode: BackgroundWeatherMode; la
   { mode: 'rainy', label: '落雨' },
   { mode: 'cloudy', label: '多雲' },
   { mode: 'aurora', label: '北極光' },
+  { mode: 'shirakawa', label: '白川鄉點燈' },
   { mode: 'off', label: '關閉' },
 ]
 

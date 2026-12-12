@@ -84,25 +84,41 @@ function useAutoEffect(enabled: boolean): BackgroundEffect {
   return effect
 }
 
-function SnowLayer() {
+function SnowflakeGlyph({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17" />
+      <path d="M12 2l-2.4 2.6M12 2l2.4 2.6M12 22l-2.4-2.6M12 22l2.4-2.6" />
+      <path d="M3.3 7l3.5.4M3.3 7l.6 3.4M20.7 17l-3.5-.4M20.7 17l-.6-3.4" />
+      <path d="M20.7 7l-3.5.4M20.7 7l-.6 3.4M3.3 17l3.5-.4M3.3 17l.6-3.4" />
+    </svg>
+  )
+}
+
+function SnowLayer({ dense = false }: { dense?: boolean }) {
   const flakes = useMemo(
     () =>
-      Array.from({ length: 42 }, (_, i) => ({
-        left: seeded(i, 1) * 100,
-        size: 3 + seeded(i, 2) * 6,
-        duration: 9 + seeded(i, 3) * 10,
-        delay: -seeded(i, 4) * 18,
-        sway: 14 + seeded(i, 5) * 30,
-        opacity: 0.45 + seeded(i, 6) * 0.5,
-      })),
-    [],
+      Array.from({ length: dense ? 150 : 120 }, (_, i) => {
+        const glyph = i % 3 === 0
+        return {
+          left: seeded(i, 1) * 100,
+          glyph,
+          size: glyph ? 11 + seeded(i, 2) * 13 : 3 + seeded(i, 2) * 5.5,
+          duration: 8 + seeded(i, 3) * 9,
+          delay: -seeded(i, 4) * 18,
+          sway: 16 + seeded(i, 5) * 36,
+          opacity: glyph ? 0.75 + seeded(i, 6) * 0.25 : 0.65 + seeded(i, 6) * 0.35,
+          spin: seeded(i, 7) * 360,
+        }
+      }),
+    [dense],
   )
   return (
     <>
       {flakes.map((flake, i) => (
         <span
           key={i}
-          className="weather-snowflake"
+          className={`weather-snowflake ${flake.glyph ? 'glyph' : ''}`}
           style={
             {
               left: `${flake.left}%`,
@@ -112,10 +128,85 @@ function SnowLayer() {
               animationDuration: `${flake.duration}s`,
               animationDelay: `${flake.delay}s`,
               '--sway': `${flake.sway}px`,
+              '--spin': `${flake.spin}deg`,
             } as React.CSSProperties
           }
+        >
+          {flake.glyph && <SnowflakeGlyph size={flake.size} />}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** Shirakawa-go light-up: gassho houses with warm windows under dense snow. */
+function ShirakawaLayer() {
+  const bokeh = useMemo(
+    () =>
+      Array.from({ length: 26 }, (_, i) => ({
+        left: seeded(i, 51) * 100,
+        bottom: seeded(i, 52) * 34,
+        size: 5 + seeded(i, 53) * 15,
+        duration: 3 + seeded(i, 54) * 4,
+        delay: -seeded(i, 55) * 6,
+      })),
+    [],
+  )
+  const houses = [
+    { x: 30, w: 150, h: 118 },
+    { x: 205, w: 110, h: 92 },
+    { x: 345, w: 175, h: 138 },
+    { x: 555, w: 120, h: 98 },
+    { x: 705, w: 190, h: 148 },
+    { x: 925, w: 125, h: 102 },
+    { x: 1075, w: 160, h: 126 },
+  ]
+  return (
+    <>
+      <SnowLayer dense />
+      {bokeh.map((dot, i) => (
+        <span
+          key={i}
+          className="weather-shirakawa-bokeh"
+          style={{
+            left: `${dot.left}%`,
+            bottom: `${dot.bottom}%`,
+            width: dot.size,
+            height: dot.size,
+            animationDuration: `${dot.duration}s`,
+            animationDelay: `${dot.delay}s`,
+          }}
         />
       ))}
+      <svg className="weather-shirakawa-village" viewBox="0 0 1280 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path d="M0 210 L0 168 Q180 138 360 158 T760 150 T1280 162 L1280 210 Z" fill="rgba(226,238,250,0.92)" />
+        {houses.map((house, i) => {
+          const base = 206
+          const roofTop = base - house.h
+          const mid = house.x + house.w / 2
+          return (
+            <g key={i}>
+              <rect x={house.x + house.w * 0.18} y={base - house.h * 0.42} width={house.w * 0.64} height={house.h * 0.42} fill="#4a3a34" />
+              <path d={`M${house.x} ${base - house.h * 0.36} L${mid} ${roofTop} L${house.x + house.w} ${base - house.h * 0.36} L${house.x + house.w * 0.86} ${base - house.h * 0.36} L${mid} ${roofTop + house.h * 0.16} L${house.x + house.w * 0.14} ${base - house.h * 0.36} Z`} fill="#5d4a3d" />
+              <path d={`M${house.x} ${base - house.h * 0.36} L${mid} ${roofTop} L${house.x + house.w} ${base - house.h * 0.36} L${house.x + house.w * 0.93} ${base - house.h * 0.40} L${mid} ${roofTop + house.h * 0.10} L${house.x + house.w * 0.07} ${base - house.h * 0.40} Z`} fill="#ffffff" opacity="0.95" />
+              {[0.30, 0.52].map((fx, wi) => (
+                <rect
+                  key={wi}
+                  className="weather-shirakawa-window"
+                  x={house.x + house.w * fx}
+                  y={base - house.h * 0.30}
+                  width={house.w * 0.11}
+                  height={house.h * 0.16}
+                  rx="2"
+                  fill="#ffd98a"
+                  style={{ animationDelay: `${(i * 0.7 + wi * 1.3).toFixed(1)}s` }}
+                />
+              ))}
+              <circle cx={mid} cy={base - house.h * 0.52} r={house.w * 0.045} fill="#ffe9b0" className="weather-shirakawa-window" style={{ animationDelay: `${(i * 0.9).toFixed(1)}s` }} />
+            </g>
+          )
+        })}
+      </svg>
     </>
   )
 }
@@ -277,6 +368,7 @@ export function WeatherBackground() {
       {effect === 'cloudy' && <CloudShapes count={7} />}
       {effect === 'rainbow' && <RainbowLayer />}
       {effect === 'aurora' && <AuroraLayer />}
+      {effect === 'shirakawa' && <ShirakawaLayer />}
     </div>
   )
 }
