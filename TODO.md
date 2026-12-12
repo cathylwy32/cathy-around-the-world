@@ -29,6 +29,7 @@
 - [x] 補齊預約／購物／分享／成員／toggle／表單等之前完全缺失的 CSS，及新功能（匯率、天氣、Maps 連結、分享行程）樣式與手機版版面。
 - [x] 修正：預算與工具頁跟隨所選旅程（之前固定顯示第一趟）；總預算可編輯；檢查清單刪除掣之前無作用；倒數編輯掣之前會誤刪倒數；無旅程時側欄連結去 404；分享頁複製相對路徑而非完整 URL、Email/重複成員驗證；預約 PDF 大小上限與錯誤提示、可移除 PDF；切換旅程時編輯表單殘留；新增旅程日期驗證；活動編輯後按時間重排；旅程卡寫死「Tokyo · Japan」；localStorage 損壞資料防護與儲存空間警告全站顯示。
 - [x] 新增 `README.md`、`.gitignore`、`.dockerignore`；`package.json` 改名、加 `typecheck` script 與 `packageManager`。
+- [x] 手帳貼紙庫：`lib/preset-stickers.ts` 內置 70 張現成手帳風貼紙（旅行 14、和紙膠帶 12、印章標籤 18、可愛圖案 14、美食 12），全部 inline SVG data URL、白邊 die-cut 感、無外部圖片；貼紙工作室加分類 tab + 搜尋 + grid，撳一下即貼到目前頁面（隨機偏移/旋轉、可即刻拖曳縮放旋轉），只有貼咗嗰張先存入 localStorage。
 
 ## 尚待 Cathy 決定／未做
 

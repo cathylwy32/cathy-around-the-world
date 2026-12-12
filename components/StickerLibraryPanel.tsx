@@ -1,7 +1,8 @@
 'use client'
 
-import { Check, Lock, Plus, Trash2, Unlock, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
 import { readStickerImage } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 import { Sticker, Trip } from '@/lib/types'
@@ -15,6 +16,8 @@ type StickerLibraryPanelProps = {
 export function StickerLibraryPanel({ trip, targetPage, compact = false }: StickerLibraryPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [addedAssetId, setAddedAssetId] = useState<string | null>(null)
+  const [presetCategory, setPresetCategory] = useState<PresetStickerCategory>('travel')
+  const [presetSearch, setPresetSearch] = useState('')
   const [uploading, setUploading] = useState(false)
   const [dropActive, setDropActive] = useState(false)
   const { addSticker, updateSticker, deleteSticker, setSelectedStickerId, setStickersLockedForPage, storageWarning } = useTrips()
@@ -48,14 +51,24 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
     }
   }
 
-  const placeSticker = (asset: Sticker) => {
-    const { id: assetId, kind: _kind, pageKey: _pageKey, locked: _locked, ...assetData } = asset
+  const visiblePresets = useMemo(() => {
+    const query = presetSearch.trim()
+    if (query) return PRESET_STICKERS.filter((sticker) => sticker.name.includes(query))
+    return PRESET_STICKERS.filter((sticker) => sticker.category === presetCategory)
+  }, [presetCategory, presetSearch])
+
+  const placeOnPage = (data: { src: string; name: string; width: number; height: number; rotation: number }, feedbackId: string, jitter = false) => {
     const highest = Math.max(0, ...trip.stickers.map((item) => item.zIndex))
-    const offset = (placed.length % 5) * 18 - 36
-    const centerX = Math.max(18, Math.round(window.innerWidth / 2 - asset.width / 2 + offset))
-    const centerY = Math.max(84, Math.round(window.innerHeight / 2 - asset.height / 2 + offset))
+    const offset = jitter ? Math.round((Math.random() - 0.5) * 140) : (placed.length % 5) * 18 - 36
+    const offsetY = jitter ? Math.round((Math.random() - 0.5) * 110) : offset
+    const centerX = Math.max(18, Math.round(window.innerWidth / 2 - data.width / 2 + offset))
+    const centerY = Math.max(84, Math.round(window.innerHeight / 2 - data.height / 2 + offsetY))
     const createdId = addSticker(trip.id, {
-      ...assetData,
+      src: data.src,
+      name: data.name,
+      width: data.width,
+      height: data.height,
+      rotation: data.rotation,
       x: centerX,
       y: centerY,
       zIndex: highest + 1,
@@ -65,12 +78,83 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
       locked: false,
     })
     setSelectedStickerId(createdId)
-    setAddedAssetId(assetId)
-    window.setTimeout(() => setAddedAssetId((current) => (current === assetId ? null : current)), 1400)
+    setAddedAssetId(feedbackId)
+    window.setTimeout(() => setAddedAssetId((current) => (current === feedbackId ? null : current)), 1400)
+  }
+
+  const placeSticker = (asset: Sticker) => {
+    placeOnPage(
+      { src: asset.src, name: asset.name, width: asset.width, height: asset.height, rotation: asset.rotation },
+      asset.id,
+    )
+  }
+
+  const placePreset = (presetSticker: PresetSticker) => {
+    // 手帳感：每次貼都帶少少隨機旋轉（膠帶尤其明顯），位置喺畫面中央附近散開
+    const rotation = Math.round((Math.random() * 16 - 8) * 10) / 10
+    placeOnPage(
+      { src: presetSticker.src, name: presetSticker.name, width: presetSticker.width, height: presetSticker.height, rotation },
+      presetSticker.id,
+      true,
+    )
   }
 
   return (
     <div className={`sticker-library-panel ${compact ? 'compact' : ''}`}>
+      <section className="preset-sticker-section" aria-label="手帳貼紙庫">
+        <div className="preset-sticker-head">
+          <strong><Sparkles size={14} />手帳貼紙庫</strong>
+          <span>{PRESET_STICKERS.length} 張現成貼紙，撳一下即貼到此頁</span>
+        </div>
+        <label className="preset-sticker-search">
+          <Search size={13} />
+          <input
+            value={presetSearch}
+            onChange={(event) => setPresetSearch(event.target.value)}
+            placeholder="搜尋貼紙，例如：櫻花、郵戳、膠帶"
+            aria-label="搜尋手帳貼紙"
+          />
+        </label>
+        <div className="preset-sticker-tabs" role="tablist" aria-label="貼紙分類">
+          {PRESET_STICKER_CATEGORIES.map((category) => (
+            <button
+              key={category.id}
+              type="button"
+              role="tab"
+              aria-selected={!presetSearch && presetCategory === category.id}
+              className={`preset-sticker-tab ${!presetSearch && presetCategory === category.id ? 'active' : ''}`}
+              onClick={() => {
+                setPresetCategory(category.id)
+                setPresetSearch('')
+              }}
+            >
+              {category.label}
+            </button>
+          ))}
+        </div>
+        {visiblePresets.length ? (
+          <div className={`preset-sticker-grid ${!presetSearch && presetCategory === 'tape' ? 'is-tape' : ''} ${!presetSearch && presetCategory === 'stamp' ? 'is-stamp' : ''}`}>
+            {visiblePresets.map((presetSticker) => (
+              <button
+                key={presetSticker.id}
+                type="button"
+                className={`preset-sticker-item ${addedAssetId === presetSticker.id ? 'added' : ''}`}
+                onClick={() => placePreset(presetSticker)}
+                title={`貼「${presetSticker.name}」到此頁`}
+              >
+                <img src={presetSticker.src} alt={presetSticker.name} draggable={false} loading="lazy" />
+                <span>{presetSticker.name}</span>
+                {addedAssetId === presetSticker.id && (
+                  <em className="preset-sticker-added"><Check size={11} />已貼上</em>
+                )}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-mini">搵唔到「{presetSearch}」相關貼紙，試下其他關鍵字</div>
+        )}
+      </section>
+
       <div
         className={`sticker-upload-zone ${dropActive ? 'active' : ''}`}
         onDragOver={(event) => {
