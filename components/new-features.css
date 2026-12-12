@@ -1412,3 +1412,207 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     margin-left: 0;
   }
 }
+
+/* Photo sticker maker */
+.photo-sticker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #f0c9d4;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff5f8, #fffdf9);
+}
+
+.photo-sticker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.photo-sticker-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8b2841;
+  font-size: 13px;
+}
+
+.photo-sticker-head span {
+  color: #a98a91;
+  font-size: 10px;
+  text-align: right;
+}
+
+.photo-sticker-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 104px;
+  padding: 18px 12px;
+  border: 1.5px dashed #e7a9ba;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #bc002d;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.photo-sticker-pick:hover {
+  background: #ffedf1;
+  border-color: var(--red);
+}
+
+.photo-sticker-pick strong {
+  font-size: 14px;
+}
+
+.photo-sticker-pick small {
+  color: #a98a91;
+  font-size: 11px;
+}
+
+.photo-sticker-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px 10px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle, rgba(188, 0, 45, 0.10) 1.2px, transparent 1.3px) 0 0 / 16px 16px,
+    #fffaf5;
+}
+
+.photo-sticker-preview {
+  max-width: 100%;
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 6px 10px rgba(91, 58, 66, 0.20));
+}
+
+.photo-sticker-preview:active {
+  cursor: grabbing;
+}
+
+.photo-sticker-hint {
+  color: #a98a91;
+  font-size: 10px;
+}
+
+.photo-sticker-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.photo-sticker-shapes button,
+.photo-sticker-tapes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 7px 6px;
+  border: 1px solid #f0d5dc;
+  border-radius: 11px;
+  background: #fff;
+  color: #7a5a63;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.photo-sticker-shapes button.active,
+.photo-sticker-tapes button.active {
+  border-color: var(--red);
+  background: #fff1f3;
+  color: var(--red);
+}
+
+.photo-sticker-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #7a5a63;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.photo-sticker-slider span {
+  flex: 0 0 34px;
+}
+
+.photo-sticker-slider input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  accent-color: var(--red);
+}
+
+.photo-sticker-slider input[type='range']:disabled {
+  opacity: 0.35;
+}
+
+.photo-sticker-tapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo-sticker-tapes button {
+  flex: 1 1 30%;
+  font-size: 11px;
+}
+
+.photo-sticker-tapes i {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 11px;
+  border: 1px solid rgba(37, 42, 43, 0.14);
+  border-radius: 3px;
+  transform: rotate(-4deg);
+}
+
+.photo-sticker-caption {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #f0d5dc;
+  border-radius: 11px;
+  background: #fff;
+  color: #4a4238;
+  font-size: 14px;
+}
+
+.photo-sticker-caption:focus {
+  border-color: var(--red);
+  outline: none;
+}
+
+.photo-sticker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.photo-sticker-actions .button {
+  flex: 1 1 auto;
+  min-height: 42px;
+}
+
+@media (max-width: 720px) {
+  .photo-sticker-head span {
+    display: none;
+  }
+
+  .photo-sticker-shapes button,
+  .photo-sticker-tapes button {
+    min-height: 44px;
+  }
+}

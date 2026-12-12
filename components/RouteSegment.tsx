@@ -13,7 +13,7 @@ import { formatDistance, formatDuration, routeModeLabel, type RouteMode, type Ro
  * the Google Maps link (transit mode, no invented time).
  */
 
-const CACHE_KEY = 'cathy-world-route-v1'
+const CACHE_KEY = 'cathy-world-route-v2'
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const memoryCache = new Map<string, RouteResult>()
 
@@ -148,6 +148,10 @@ export function RouteSegment({ from, to, city = '' }: { from: string; to: string
         </span>
         {result && !loading && (
           <span className="route-segment-note">
+            {[result.from, result.to]
+              .filter((place) => place.approximate)
+              .map((place) => `「${place.query}」以${place.name}附近位置估算；`)
+              .join('')}
             {result.mode === 'driving' ? '駕車時間不含塞車；' : ''}坐公共交通請開 Google Maps 查看班次。
           </span>
         )}

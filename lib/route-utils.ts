@@ -4,9 +4,19 @@ import type { Activity } from './types'
 export type RouteMode = 'driving' | 'walking'
 export type RouteModeChoice = 'auto' | RouteMode
 
+export type RoutePlace = {
+  query: string
+  name: string
+  displayName: string
+  latitude: number
+  longitude: number
+  matchedQuery?: string
+  approximate?: boolean
+}
+
 export type RouteResult = {
-  from: { query: string; name: string; displayName: string; latitude: number; longitude: number }
-  to: { query: string; name: string; displayName: string; latitude: number; longitude: number }
+  from: RoutePlace
+  to: RoutePlace
   mode: RouteMode
   requestedMode: RouteModeChoice
   durationMinutes: number
@@ -28,35 +38,43 @@ export function activityPlace(activity: Pick<Activity, 'location'>): string {
 const normalizePlace = (place: string) => place.trim().toLowerCase().replace(/\s+/g, '')
 
 /**
+ * Transport cards whose "location" is not a place at all (a pass or
+ * ticket the user bought), so no route leg should point at them.
+ */
+const NON_PLACE_TRANSPORT = /(一日券|通票|車票|周遊券|乘車券|定期券|票券|pass)/i
+
+export function isRouteNode(activity: Activity): boolean {
+  if (!activityPlace(activity)) return false
+  if (activity.type === 'Transport' && NON_PLACE_TRANSPORT.test(activity.location || '')) return false
+  return true
+}
+
+/**
  * Work out which automatic route segments to show in one day's timeline.
  * Returns an array aligned with `activities`: entry i is the segment to
  * render *before* activity i, or null.
  *
- * Rules: nodes are non-Transport activities with a location. A segment is
- * shown between two consecutive nodes only when there is no Transport
- * activity between them (the user already arranged that leg themselves)
- * and the two places differ.
+ * Rules: every consecutive pair of activity cards gets a leg between
+ * their places, whatever the types — airport (Transport) -> hotel is
+ * exactly the leg users most need a time estimate for, and a Transport
+ * card between two sights does not suppress the sight-to-sight leg.
+ * The only cards skipped as nodes are transport passes/tickets whose
+ * location is not a place (「東京地鐵一日券」); the leg then spans
+ * across them from the previous real place to the next. A Transport
+ * card written "A -> B" counts as node B, so the leg before it is
+ * previous-place -> B and the next leg starts from B. Same place on
+ * both sides shows nothing.
  */
 export function routeSegmentsForDay(activities: Activity[]): (RouteSegmentInfo | null)[] {
   const segments: (RouteSegmentInfo | null)[] = activities.map(() => null)
   let previousNodePlace: string | null = null
-  let transportBetween = false
   activities.forEach((activity, index) => {
-    if (activity.type === 'Transport') {
-      if (previousNodePlace) transportBetween = true
-      return
-    }
+    if (!isRouteNode(activity)) return
     const place = activityPlace(activity)
-    if (!place) return
-    if (
-      previousNodePlace &&
-      !transportBetween &&
-      normalizePlace(previousNodePlace) !== normalizePlace(place)
-    ) {
+    if (previousNodePlace && normalizePlace(previousNodePlace) !== normalizePlace(place)) {
       segments[index] = { from: previousNodePlace, to: place }
     }
     previousNodePlace = place
-    transportBetween = false
   })
   return segments
 }

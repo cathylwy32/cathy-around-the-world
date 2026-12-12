@@ -33,6 +33,10 @@
 - [x] 景點之間自動路線 + 預計時間：`app/api/route/route.ts` 地點名經 Nominatim 轉座標（server cache、串行限速、城市 context 消歧義），路線時間/距離經 FOSSGIS OSRM（routing.openstreetmap.de，駕車/步行真 profile；公開 OSRM demo 步行回傳駕車時間故只作駕車 fallback），免 API key。行程頁與分享頁每日時間線在連續景點之間自動插入路線段（中間已有交通活動或相同地點則不顯示），預設自動模式（直線 ≤1.5 公里步行、否則駕車），可切換駕車/步行，附 Google Maps 路線連結；查不到地點時保留 Maps 連結不顯示假時間。結果快取於瀏覽器 localStorage 7 日。
 - [x] 貼紙移位 fix：貼紙改 document-anchored 座標（overlay `position:absolute` 覆蓋全文件、`y` 為文件像素跟頁面捲動、`xRatio` 橫向比例 responsive），舊 `viewport` 貼紙自動一次性遷移（x 換比例、y 保留、唔重複遷移）；放置/拖放/拖曳全部換算新座標，固定語意不變。
 
+- [x] 路線地點解析加強（用戶回報「無整到」：一蘭拉麵 淺草店計唔到時間）：`app/api/route/route.ts` 改查詢變體階梯（去分店/類別/動作後綴如拉麵・餐廳・居酒屋・寄放行李、繁簡日漢字變體、地區羅馬字如 Shibuya PARCO、機場同義詞中部國際機場、英文名去 Hotel/逐詞丟棄、城市 context、地區級近似），候選以名稱吻合（品牌詞必須吻合）+ 距離旅程城市評分並拒絕錯城市結果（如淺草旅館查到秋田、一蘭查到福岡），Photon 作後備（同樣把關）；近似解析（如 Hotel Forza Nagoya Sakae 以榮區位置估算）會喺 UI 誠實標示。種子行程每段 + 名古屋中部機場→Hotel Forza Nagoya Sakae 全部實測計到。
+- [x] 路線段顯示邏輯改版：連續活動卡之間一律顯示路線段（交通→住宿如機場去酒店、中間有交通活動都顯示），只有通票/車票類交通卡（東京地鐵一日券等）唔當節點、路段跨過佢連接前後真地點；「A → B」交通卡以 B 為節點；相同地點不顯示。
+- [x] 相片貼紙製作器：貼紙工作室頂部「用自己的相整貼紙」（`components/PhotoStickerMaker.tsx` + `lib/photo-sticker.ts`，純 client canvas、無新 dependency）：揀相後即時預覽，6 款形狀（圓形/圓角方形/拱門/心形/星形/即影即有）、拖動取景 + 縮放 slider、白邊粗幼、4 款半透明和紙膠帶、即影即有手寫 caption；輸出 WebP/PNG 約 480-640px、目標 <200KB，「貼到此頁」同時存入素材庫，手機觸控可用。
+
 ## 尚待 Cathy 決定／未做
 
 - [ ] 是否 commit 並 push 上 GitHub（目前只留在本機 working tree）。

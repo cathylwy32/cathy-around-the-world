@@ -4,6 +4,7 @@ import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'luc
 import { useMemo, useRef, useState } from 'react'
 import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
 import { placementFromClientPoint, readStickerImage } from '@/lib/sticker-utils'
+import { PhotoStickerMaker, type MadePhotoSticker } from './PhotoStickerMaker'
 import { useTrips } from '@/lib/store'
 import { Sticker, Trip } from '@/lib/types'
 
@@ -97,6 +98,29 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
     )
   }
 
+  const savePhotoStickerToLibrary = (sticker: MadePhotoSticker) => {
+    addSticker(trip.id, {
+      src: sticker.src,
+      name: sticker.name,
+      x: 0,
+      y: 0,
+      width: sticker.width,
+      height: sticker.height,
+      rotation: 0,
+      zIndex: 1,
+      coordinateSpace: 'document',
+      kind: 'library',
+    })
+  }
+
+  const placePhotoSticker = (sticker: MadePhotoSticker) => {
+    // Keep a library copy for reuse, then stick it on the page with a
+    // slight journal-style tilt like the preset stickers.
+    savePhotoStickerToLibrary(sticker)
+    const rotation = Math.round((Math.random() * 10 - 5) * 10) / 10
+    placeOnPage({ ...sticker, rotation }, 'photo-sticker', true)
+  }
+
   const placePreset = (presetSticker: PresetSticker) => {
     // 手帳感：每次貼都帶少少隨機旋轉（膠帶尤其明顯），位置喺畫面中央附近散開
     const rotation = Math.round((Math.random() * 16 - 8) * 10) / 10
@@ -109,6 +133,8 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
 
   return (
     <div className={`sticker-library-panel ${compact ? 'compact' : ''}`}>
+      <PhotoStickerMaker onPlace={placePhotoSticker} onSaveToLibrary={savePhotoStickerToLibrary} />
+
       <section className="preset-sticker-section" aria-label="手帳貼紙庫">
         <div className="preset-sticker-head">
           <strong><Sparkles size={14} />手帳貼紙庫</strong>
