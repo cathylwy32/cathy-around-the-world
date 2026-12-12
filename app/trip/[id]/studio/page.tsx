@@ -4,6 +4,8 @@ import { ArrowLeft, Check, ExternalLink, ImagePlus, Lock, Trash2, Unlock } from 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { StickerLibraryPanel } from '@/components/StickerLibraryPanel'
+import { isSharedReadOnly } from '@/lib/shared-trip'
+import { stickerImageSrc } from '@/lib/shared-sync'
 import { getStickerPages, normalizeStudioTargetPage } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 
@@ -31,6 +33,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
     )
   }
 
+  const readOnly = isSharedReadOnly(trip)
   const pageOptions = getStickerPages(trip.id)
   const currentOptionExists = pageOptions.some((item) => item.path === targetPage)
   const placed = trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === targetPage)
@@ -42,7 +45,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
   }
 
   const lockAndReturn = () => {
-    setStickersLockedForPage(trip.id, targetPage, true)
+    if (!readOnly) setStickersLockedForPage(trip.id, targetPage, true)
     setSelectedStickerId(null)
     router.push(targetPage)
   }
@@ -72,7 +75,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
             <ExternalLink size={15} />去該頁直接對位
           </button>
           <button type="button" className="button primary" onClick={lockAndReturn}>
-            <Lock size={15} />固定貼圖並返回
+            <Lock size={15} />{readOnly ? '返回' : '固定貼圖並返回'}
           </button>
         </div>
       </header>
@@ -109,9 +112,10 @@ export default function StudioPage({ params }: { params: { id: string } }) {
                     title={sticker.name}
                   >
                     <div className="studio-canvas-thumb">
-                      <img src={sticker.src} alt={sticker.name} draggable={false} />
+                      <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} />
                     </div>
                     <span className="studio-canvas-name">{sticker.name}</span>
+                    {!readOnly && (
                     <div className="studio-canvas-actions">
                       <button
                         type="button"
@@ -132,6 +136,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
                         <Trash2 size={13} />
                       </button>
                     </div>
+                    )}
                   </div>
                 ))}
               </div>

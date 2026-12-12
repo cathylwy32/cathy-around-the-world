@@ -73,14 +73,18 @@ docker run --rm -p 3000:3000 cathy-around-the-world
 - 未分享的旅程**只存在該瀏覽器／裝置**：清除瀏覽器資料會遺失。
 - 已雲端分享的旅程會另存一份到 private Vercel Blob（`shared/<token>.json`，
   需要 `BLOB_READ_WRITE_TOKEN`；本機開發無 token 時改存 `.data/shared/`）。
-  同步內容包括行程、預算、購物、檢查清單、預約（連 PDF）與成員；
-  預約 PDF 檔案存於同一 Blob store 的 `shared-files/<token>/<fileId>.pdf`
-  （本機 fallback `.data/shared-files/`），旅程資料只同步檔案參照。
-  **只有貼紙不上雲端**，留在各自裝置。任何人持有邀請連結都可以
-  加入編輯（唯讀模式除外）並預覽/下載預約 PDF，請只分享給信任的朋友；
-  主人可隨時停止分享，雲端旅程副本與所有 PDF 會一併刪除。身份靠名字＋連結
+  同步內容包括行程、預算、購物、檢查清單、預約（連 PDF）、貼紙與成員；
+  預約 PDF 與貼紙圖片存於同一 Blob store 的 `shared-files/<token>/`
+  （PDF 為 `<fileId>.pdf`、貼紙圖片為 `<fileId>.img`；本機 fallback
+  `.data/shared-files/`），旅程資料只同步檔案參照。貼紙（已貼上 +
+  素材庫）會同步位置/大小/旋轉/鎖定狀態，朋友喺同一頁見到同一張貼紙；
+  preset 路徑與細 inline SVG 跟旅程 JSON 同步，相貼紙/自訂大圖自動
+  上傳雲端換 `cloudFileId` 參照。任何人持有邀請連結都可以
+  加入編輯（唯讀模式除外）並預覽/下載預約 PDF 與貼紙圖片，
+  請只分享給信任的朋友；
+  主人可隨時停止分享，雲端旅程副本與所有 PDF/貼紙圖片會一併刪除。身份靠名字＋連結
   （無登入），移出朋友係封鎖該名字，唔係帳戶級封鎖。
-- 貼紙圖片與未分享旅程的預約 PDF 會佔用 `localStorage` 空間（一般約 5 MB）；
+- 貼紙圖片本機副本與未分享旅程的預約 PDF 會佔用 `localStorage` 空間（一般約 5 MB）；
   空間不足時 app 會顯示警告。
 
 ## 外部資料來源

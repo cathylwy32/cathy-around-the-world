@@ -1,5 +1,5 @@
 import { sanitizeTripForShare } from './shared-trip'
-import type { Trip } from './types'
+import type { Sticker, Trip } from './types'
 
 /** Client helpers for cloud-shared trips (invite link, no login). */
 
@@ -134,19 +134,37 @@ export function restoreSharedMember(trip: Trip, name: string) {
   })
 }
 
-// ---- Reservation PDF cloud files --------------------------------------
+// ---- Shared cloud files (reservation PDFs + sticker images) -----------
 
 export type SharedPdfUpload = { fileId: string; fileName: string; fileSize: number }
+export type SharedFileUpload = SharedPdfUpload & { contentType: string }
 
-/** URL friends' browsers use to preview/download a shared PDF. */
-export const sharedPdfUrl = (token: string, fileId: string) =>
+/** URL friends' browsers use to preview/download a shared file. */
+export const sharedFileUrl = (token: string, fileId: string) =>
   `/api/shared/${token}/files/${fileId}`
+export const sharedPdfUrl = sharedFileUrl
 
-export async function uploadSharedPdf(
+/**
+ * Render source for a sticker: the local copy when we have one (instant,
+ * works offline), otherwise the cloud image friends uploaded.
+ */
+export function stickerImageSrc(
+  trip: Pick<Trip, 'sharedToken'>,
+  sticker: Pick<Sticker, 'src' | 'cloudFileId'>,
+): string {
+  if (sticker.src) return sticker.src
+  if (sticker.cloudFileId && trip.sharedToken) {
+    return sharedFileUrl(trip.sharedToken, sticker.cloudFileId)
+  }
+  return ''
+}
+
+async function uploadSharedFile(
   trip: Pick<Trip, 'sharedToken' | 'ownerSecret'>,
   file: Blob,
   fileName: string,
-): Promise<SharedPdfUpload> {
+  failureMessage: string,
+): Promise<SharedFileUpload> {
   const form = new FormData()
   form.append('file', file, fileName)
   const response = await fetch(`/api/shared/${trip.sharedToken}/files`, {
@@ -158,20 +176,37 @@ export async function uploadSharedPdf(
     body: form,
     cache: 'no-store',
   })
-  const data = (await response.json().catch(() => ({}))) as SharedPdfUpload & { error?: string; code?: string }
+  const data = (await response.json().catch(() => ({}))) as SharedFileUpload & { error?: string; code?: string }
   if (!response.ok) {
-    throw new SharedSyncError(response.status, data.error || 'PDF 上傳失敗，請稍後再試。', undefined, data.code)
+    throw new SharedSyncError(response.status, data.error || failureMessage, undefined, data.code)
   }
   return data
 }
 
+export function uploadSharedPdf(
+  trip: Pick<Trip, 'sharedToken' | 'ownerSecret'>,
+  file: Blob,
+  fileName: string,
+): Promise<SharedPdfUpload> {
+  return uploadSharedFile(trip, file, fileName, 'PDF 上傳失敗，請稍後再試。')
+}
+
+/** Upload a sticker image so friends see the same sticker. */
+export function uploadSharedStickerImage(
+  trip: Pick<Trip, 'sharedToken' | 'ownerSecret'>,
+  file: Blob,
+  fileName: string,
+): Promise<SharedFileUpload> {
+  return uploadSharedFile(trip, file, fileName, '貼紙圖片上傳失敗，請稍後再試。')
+}
+
 /** Best-effort cloud cleanup; never blocks the local action. */
-export async function deleteSharedPdf(
+export async function deleteSharedFile(
   trip: Pick<Trip, 'sharedToken' | 'ownerSecret'>,
   fileId: string,
 ): Promise<void> {
   if (!trip.sharedToken) return
-  await fetch(sharedPdfUrl(trip.sharedToken, fileId), {
+  await fetch(sharedFileUrl(trip.sharedToken, fileId), {
     method: 'DELETE',
     headers: {
       ...memberNameHeaders(),
@@ -180,6 +215,8 @@ export async function deleteSharedPdf(
     cache: 'no-store',
   }).catch(() => undefined)
 }
+
+export const deleteSharedPdf = deleteSharedFile
 
 /** Convert a legacy inline PDF data URL back into a Blob for migration. */
 export function dataUrlToBlob(dataUrl: string): Blob | null {

@@ -4,6 +4,8 @@ import { Lock, RotateCcw, RotateCw, Trash2, Unlock, ZoomIn } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { clampStickerRatio, isLegacySticker, migrateSticker, normalizeStudioTargetPage, placementFromClientPoint, resolveRouteTrip } from '@/lib/sticker-utils'
+import { isSharedReadOnly } from '@/lib/shared-trip'
+import { stickerImageSrc } from '@/lib/shared-sync'
 import { useTrips } from '@/lib/store'
 import { Sticker } from '@/lib/types'
 
@@ -45,7 +47,10 @@ export function GlobalStickerOverlay() {
   const dragRef = useRef<DragState | null>(null)
   const migratedRef = useRef<string>('')
 
-  const isEditable = isStudio || stickerEditOpen
+  // View-only / removed friends can see the stickers but never move,
+  // resize, lock or delete them.
+  const readOnly = trip ? isSharedReadOnly(trip) : false
+  const isEditable = (isStudio || stickerEditOpen) && !readOnly
   const pageKey = trip ? (isStudio ? studioTargetPage || normalizeStudioTargetPage(urlPage, trip.id) : pathname) : pathname
 
   useEffect(() => {
@@ -58,7 +63,7 @@ export function GlobalStickerOverlay() {
   // document-anchored (x as a page-width ratio, y as document px) so
   // they scroll with the page instead of staying pinned to the screen.
   useEffect(() => {
-    if (!trip) return
+    if (!trip || isSharedReadOnly(trip)) return
     const legacy = trip.stickers.filter(isLegacySticker)
     if (!legacy.length) return
     const signature = `${trip.id}:${legacy.map((item) => item.id).join(',')}`
@@ -281,7 +286,7 @@ export function GlobalStickerOverlay() {
             onPointerDown={(event) => beginMove(event, sticker)}
             onClick={(event) => isEditable && event.stopPropagation()}
           >
-            <img src={sticker.src} alt={sticker.name} draggable={false} />
+            <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} />
             {isEditable && (
               <>
                 <div className="global-sticker-controls" onPointerDown={(event) => event.stopPropagation()}>

@@ -120,46 +120,56 @@ export async function deleteSharedRecord(token: string): Promise<void> {
   await fs.rm(localPath(token), { force: true })
 }
 
-// ---- Reservation PDF files -------------------------------------------
+// ---- Shared files (reservation PDFs + sticker images) -----------------
 // Bytes live beside the shared record: shared-files/<token>/<fileId>.pdf
-// in the same private Blob store (local fallback mirrors the layout under
-// .data/shared-files). A small JSON sidecar keeps the original filename
-// for Content-Disposition. fileIds are unguessable and validated against
-// a strict pattern, so no path traversal is possible.
+// for PDFs and .img for sticker images, in the same private Blob store
+// (local fallback mirrors the layout under .data/shared-files). A small
+// JSON sidecar keeps the original filename and content type. fileIds are
+// unguessable and validated against a strict pattern, so no path
+// traversal is possible. Stopping sharing deletes the whole prefix, so
+// PDFs and sticker images are cleaned up together.
 
 export const newFileId = () => randomBytes(18).toString('base64url') // 144-bit
 
-const fileBlobPath = (token: string, fileId: string) =>
-  `shared-files/${token}/${fileId}.pdf`
+const fileExt = (contentType: string) => (contentType === 'application/pdf' ? 'pdf' : 'img')
+const fileBlobPath = (token: string, fileId: string, contentType = 'application/pdf') =>
+  `shared-files/${token}/${fileId}.${fileExt(contentType)}`
 const fileMetaBlobPath = (token: string, fileId: string) =>
   `shared-files/${token}/${fileId}.json`
 const localFileDir = (token: string) =>
   path.join(process.cwd(), '.data', 'shared-files', token)
-const localFilePath = (token: string, fileId: string) =>
-  path.join(localFileDir(token), `${fileId}.pdf`)
+const localFilePath = (token: string, fileId: string, contentType = 'application/pdf') =>
+  path.join(localFileDir(token), `${fileId}.${fileExt(contentType)}`)
 const localFileMetaPath = (token: string, fileId: string) =>
   path.join(localFileDir(token), `${fileId}.json`)
 
-export type SharedFileMeta = { fileName: string; fileSize: number; uploadedAt: string }
+export type SharedFileMeta = {
+  fileName: string
+  fileSize: number
+  uploadedAt: string
+  contentType: string
+}
 
 export async function writeSharedFile(
   token: string,
   fileId: string,
   data: Buffer,
   fileName: string,
+  contentType = 'application/pdf',
 ): Promise<SharedFileMeta> {
   const meta: SharedFileMeta = {
     fileName,
     fileSize: data.length,
     uploadedAt: new Date().toISOString(),
+    contentType,
   }
   if (useBlob()) {
     const { put } = await import('@vercel/blob')
-    await put(fileBlobPath(token, fileId), data, {
+    await put(fileBlobPath(token, fileId, contentType), data, {
       access: 'private',
       allowOverwrite: true,
       addRandomSuffix: false,
-      contentType: 'application/pdf',
+      contentType,
       cacheControlMaxAge: 60,
     })
     await put(fileMetaBlobPath(token, fileId), JSON.stringify(meta), {
@@ -172,7 +182,7 @@ export async function writeSharedFile(
     return meta
   }
   await fs.mkdir(localFileDir(token), { recursive: true })
-  await fs.writeFile(localFilePath(token, fileId), data)
+  await fs.writeFile(localFilePath(token, fileId, contentType), data)
   await fs.writeFile(localFileMetaPath(token, fileId), JSON.stringify(meta), 'utf8')
   return meta
 }
@@ -183,16 +193,9 @@ export async function readSharedFile(
 ): Promise<{ body: ReadableStream<Uint8Array> | Buffer; meta: SharedFileMeta } | null> {
   if (useBlob()) {
     const { get } = await import('@vercel/blob')
-    const result = await get(fileBlobPath(token, fileId), {
-      access: 'private',
-      useCache: false,
-    })
-    if (!result || result.statusCode !== 200) return null
-    let meta: SharedFileMeta = {
-      fileName: `${fileId}.pdf`,
-      fileSize: result.blob.size,
-      uploadedAt: result.blob.uploadedAt.toISOString(),
-    }
+    // The sidecar says which extension/content type this file has;
+    // legacy PDFs predate contentType in the sidecar and default to PDF.
+    let meta: SharedFileMeta | null = null
     try {
       const metaResult = await get(fileMetaBlobPath(token, fileId), {
         access: 'private',
@@ -201,46 +204,91 @@ export async function readSharedFile(
       if (metaResult && metaResult.statusCode === 200) {
         const parsed = JSON.parse(await new Response(metaResult.stream).text())
         if (parsed && typeof parsed.fileName === 'string') {
-          meta = { ...meta, fileName: parsed.fileName }
+          meta = {
+            fileName: parsed.fileName,
+            fileSize: typeof parsed.fileSize === 'number' ? parsed.fileSize : 0,
+            uploadedAt: typeof parsed.uploadedAt === 'string' ? parsed.uploadedAt : '',
+            contentType:
+              typeof parsed.contentType === 'string' ? parsed.contentType : 'application/pdf',
+          }
         }
       }
     } catch {
-      /* filename is cosmetic; fall back to the fileId */
+      /* sidecar is optional; fall back to probing both extensions */
     }
-    return { body: result.stream, meta }
-  }
-  try {
-    const data = await fs.readFile(localFilePath(token, fileId))
-    let meta: SharedFileMeta = {
-      fileName: `${fileId}.pdf`,
-      fileSize: data.length,
-      uploadedAt: new Date().toISOString(),
-    }
-    try {
-      const parsed = JSON.parse(await fs.readFile(localFileMetaPath(token, fileId), 'utf8'))
-      if (parsed && typeof parsed.fileName === 'string') {
-        meta = { ...meta, fileName: parsed.fileName }
+    const candidates = meta
+      ? [meta.contentType]
+      : ['application/pdf', 'image/png']
+    for (const contentType of candidates) {
+      const result = await get(fileBlobPath(token, fileId, contentType), {
+        access: 'private',
+        useCache: false,
+      })
+      if (result && result.statusCode === 200) {
+        return {
+          body: result.stream,
+          meta: meta ?? {
+            fileName: `${fileId}.${fileExt(contentType)}`,
+            fileSize: result.blob.size,
+            uploadedAt: result.blob.uploadedAt.toISOString(),
+            contentType,
+          },
+        }
       }
-    } catch {
-      /* sidecar is optional */
     }
-    return { body: data, meta }
-  } catch {
     return null
   }
+  let meta: SharedFileMeta | null = null
+  try {
+    const parsed = JSON.parse(await fs.readFile(localFileMetaPath(token, fileId), 'utf8'))
+    if (parsed && typeof parsed.fileName === 'string') {
+      meta = {
+        fileName: parsed.fileName,
+        fileSize: typeof parsed.fileSize === 'number' ? parsed.fileSize : 0,
+        uploadedAt: typeof parsed.uploadedAt === 'string' ? parsed.uploadedAt : '',
+        contentType:
+          typeof parsed.contentType === 'string' ? parsed.contentType : 'application/pdf',
+      }
+    }
+  } catch {
+    /* sidecar is optional */
+  }
+  const candidates = meta ? [meta.contentType] : ['application/pdf', 'image/png']
+  for (const contentType of candidates) {
+    try {
+      const data = await fs.readFile(localFilePath(token, fileId, contentType))
+      return {
+        body: data,
+        meta: meta ?? {
+          fileName: `${fileId}.${fileExt(contentType)}`,
+          fileSize: data.length,
+          uploadedAt: new Date().toISOString(),
+          contentType,
+        },
+      }
+    } catch {
+      /* try the next extension */
+    }
+  }
+  return null
 }
 
 export async function deleteSharedFile(token: string, fileId: string): Promise<void> {
   if (useBlob()) {
     const { del } = await import('@vercel/blob')
-    await del([fileBlobPath(token, fileId), fileMetaBlobPath(token, fileId)])
+    await del([
+      fileBlobPath(token, fileId, 'application/pdf'),
+      fileBlobPath(token, fileId, 'image/png'),
+      fileMetaBlobPath(token, fileId),
+    ])
     return
   }
-  await fs.rm(localFilePath(token, fileId), { force: true })
+  await fs.rm(localFilePath(token, fileId, 'application/pdf'), { force: true })
+  await fs.rm(localFilePath(token, fileId, 'image/png'), { force: true })
   await fs.rm(localFileMetaPath(token, fileId), { force: true })
 }
 
-/** Remove every PDF belonging to a share token (stop-sharing cleanup). */
+/** Remove every file (PDFs + sticker images) of a share token. */
 export async function deleteAllSharedFiles(token: string): Promise<void> {
   if (useBlob()) {
     const { list, del } = await import('@vercel/blob')

@@ -2,13 +2,22 @@ import type { Trip } from './types'
 
 /**
  * Pure helpers shared by the client sync engine and the server API.
- * The cloud copy of a trip never contains stickers or any local-only
- * sharing secrets. Reservation PDFs sync as cloud file references
- * (fileId/fileName/fileSize); the PDF bytes live in blob storage and
- * inline fileDataUrl copies never leave the device.
+ * The cloud copy of a trip never contains local-only sharing secrets.
+ * Reservation PDFs sync as cloud file references (fileId/fileName/
+ * fileSize); the PDF bytes live in blob storage and inline fileDataUrl
+ * copies never leave the device. Stickers sync too (placed + library):
+ * public-path and small inline SVG sources travel in the JSON, while
+ * large photo/custom images sync as cloudFileId references to image
+ * files in the same blob storage.
  */
 
 export const MAX_PDF_BYTES = 2_500_000
+export const MAX_STICKER_IMAGE_BYTES = 2_500_000
+/** Inline sticker sources up to this size sync inside the trip JSON. */
+export const MAX_INLINE_STICKER_SRC = 8192
+/** Total inline sticker source budget, keeping the payload under the cap. */
+const MAX_INLINE_STICKER_TOTAL = 320_000
+export const MAX_SHARED_STICKERS = 300
 const FILE_ID_RE = /^[A-Za-z0-9_-]{16,64}$/
 export const isValidFileId = (value: unknown): value is string =>
   typeof value === 'string' && FILE_ID_RE.test(value)
@@ -25,6 +34,18 @@ export const isNameInRemovedList = (
     (removed) => normalizeMemberName(removed) === normalizeMemberName(name as string),
   )
 
+/** True when this device may look but not edit a shared trip's stickers. */
+export const isSharedReadOnly = (trip: {
+  sharedToken?: string
+  sharedRole?: string
+  sharedViewOnly?: boolean
+  sharedRemoved?: boolean
+}): boolean =>
+  Boolean(trip.sharedToken) &&
+  (Boolean(trip.sharedRemoved) ||
+    trip.sharedRole === 'viewer' ||
+    (Boolean(trip.sharedViewOnly) && trip.sharedRole !== 'owner'))
+
 const str = (value: unknown, max = 500): string =>
   typeof value === 'string' ? value.slice(0, max) : ''
 
@@ -37,6 +58,59 @@ const arr = <T,>(value: unknown, max: number): T[] =>
 const ACTIVITY_TYPES = ['Food', 'Sightseeing', 'Transport', 'Hotel', 'Shopping']
 const WEATHER_KINDS = ['sunny', 'cloudy', 'overcast', 'rainy', 'snowy']
 const RESERVATION_TYPES = ['Boarding pass', 'Flight', 'Hotel', 'Car rental', 'Train', 'Restaurant', 'Attraction', 'Other']
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value))
+
+/**
+ * Whitelist-copy stickers for cloud storage. Public paths and small
+ * inline images stay in the JSON (within a total budget so the payload
+ * stays under the size cap); large inline images are stripped and must
+ * travel as cloudFileId references instead.
+ */
+function sanitizeStickers(input: unknown): Trip['stickers'] {
+  let inlineBudget = MAX_INLINE_STICKER_TOTAL
+  return arr<Record<string, unknown>>(input, MAX_SHARED_STICKERS)
+    .filter((sticker) => str(sticker.id, 120))
+    .map((sticker) => {
+      const rawSrc = typeof sticker.src === 'string' ? sticker.src : ''
+      let src = ''
+      if (rawSrc.startsWith('/') && !rawSrc.startsWith('//')) {
+        src = rawSrc.slice(0, 500)
+      } else if (rawSrc.startsWith('https://')) {
+        src = rawSrc.slice(0, 1000)
+      } else if (
+        rawSrc.startsWith('data:image/') &&
+        rawSrc.length <= MAX_INLINE_STICKER_SRC &&
+        rawSrc.length <= inlineBudget
+      ) {
+        src = rawSrc
+        inlineBudget -= rawSrc.length
+      }
+      const pageKey = str(sticker.pageKey, 300)
+      return {
+        id: str(sticker.id, 120),
+        src,
+        name: str(sticker.name, 200),
+        x: clamp(num(sticker.x), -10_000, 100_000),
+        y: clamp(num(sticker.y), -10_000, 200_000),
+        width: clamp(num(sticker.width, 120), 8, 2000),
+        height: clamp(num(sticker.height, 120), 8, 2000),
+        rotation: clamp(num(sticker.rotation), -360, 360),
+        zIndex: Math.round(clamp(num(sticker.zIndex), 0, 100_000)),
+        coordinateSpace:
+          sticker.coordinateSpace === 'viewport' ? ('viewport' as const) : ('document' as const),
+        xRatio:
+          typeof sticker.xRatio === 'number' && Number.isFinite(sticker.xRatio)
+            ? clamp(sticker.xRatio, 0, 1)
+            : undefined,
+        kind: sticker.kind === 'library' ? ('library' as const) : ('placed' as const),
+        pageKey: pageKey.startsWith('/') ? pageKey : undefined,
+        locked: Boolean(sticker.locked),
+        cloudFileId: isValidFileId(sticker.cloudFileId) ? sticker.cloudFileId : undefined,
+      }
+    })
+}
 
 /** Whitelist-copy a trip for cloud storage. Returns null when shape is invalid. */
 export function sanitizeTripForShare(input: unknown): Trip | null {
@@ -98,8 +172,7 @@ export function sanitizeTripForShare(input: unknown): Trip | null {
       item: str(item.item, 300),
       completed: Boolean(item.completed),
     })),
-    // Stickers (often large photo data URLs) stay on each device.
-    stickers: [],
+    stickers: sanitizeStickers(t.stickers),
     reservations: arr<Record<string, unknown>>(t.reservations, 300).map((reservation) => ({
       id: str(reservation.id, 120),
       type: RESERVATION_TYPES.includes(reservation.type as string)
@@ -148,18 +221,49 @@ export function sharedTripFingerprint(trip: Trip): string {
 
 /**
  * Apply a remote (cloud) trip over the local copy, preserving local-only
- * data: stickers and the local sharing fields. A local inline PDF copy is
- * kept only while the cloud copy has no fileId for that reservation yet
- * (migration pending); once a fileId exists the cloud file wins.
+ * sharing fields. Stickers come from the cloud (friends' placements and
+ * deletions included), but a local inline image copy is kept for fast
+ * rendering, and a local image whose cloud upload is still pending is
+ * never wiped by a cloud copy that has no image reference yet. A local
+ * inline PDF copy is likewise kept only while the cloud copy has no
+ * fileId for that reservation yet.
  */
 export function mergeRemoteTrip(local: Trip, remote: Trip): Trip {
   const localPdfs = new Map(
     local.reservations.filter((r) => r.fileDataUrl).map((r) => [r.id, r.fileDataUrl]),
   )
+  const localStickers = new Map(local.stickers.map((sticker) => [sticker.id, sticker]))
   return {
     ...remote,
     id: local.id,
-    stickers: local.stickers,
+    stickers: (remote.stickers ?? []).map((sticker) => {
+      const localCopy = localStickers.get(sticker.id)
+      if (!localCopy) return sticker
+      const merged = { ...sticker }
+      // Keep the local inline image: instant render, no re-download.
+      if (localCopy.src.startsWith('data:')) merged.src = localCopy.src
+      // Migration pending on this device: keep the local image reference
+      // until the upload lands and is pushed.
+      if (!merged.cloudFileId && localCopy.cloudFileId) {
+        merged.cloudFileId = localCopy.cloudFileId
+      }
+      if (!merged.src && !merged.cloudFileId && localCopy.src) {
+        merged.src = localCopy.src
+      }
+      // A local document-coordinate migration wins over stale viewport
+      // coordinates from the cloud, so stickers do not jump or loop.
+      if (
+        localCopy.coordinateSpace === 'document' &&
+        typeof localCopy.xRatio === 'number' &&
+        sticker.coordinateSpace !== 'document'
+      ) {
+        merged.coordinateSpace = 'document'
+        merged.xRatio = localCopy.xRatio
+        merged.x = localCopy.x
+        merged.y = localCopy.y
+      }
+      return merged
+    }),
     reservations: remote.reservations.map((reservation) =>
       !reservation.fileId && localPdfs.has(reservation.id)
         ? { ...reservation, fileDataUrl: localPdfs.get(reservation.id) }

@@ -3,8 +3,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { initialTrips } from './data'
 import { defaultSettings } from './settings'
-import { isNameInRemovedList, mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
-import { SharedSyncError, dataUrlToBlob, fetchSharedTrip, getDisplayName, pushSharedTrip, uploadSharedPdf, type SharedRecordResponse } from './shared-sync'
+import { MAX_INLINE_STICKER_SRC, isNameInRemovedList, mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
+import { SharedSyncError, dataUrlToBlob, deleteSharedFile, fetchSharedTrip, getDisplayName, pushSharedTrip, uploadSharedPdf, uploadSharedStickerImage, type SharedRecordResponse } from './shared-sync'
 import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker, Trip, TripMember, UserSettings } from './types'
 
 const STORAGE_KEY = 'japantrip-trips-v1'
@@ -101,6 +101,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const pushTimersRef = useRef(new Map<string, number>())
   const migratingPdfsRef = useRef(new Set<string>())
   const pdfMigrationFailuresRef = useRef(new Map<string, { attempts: number; nextRetryAt: number }>())
+  const migratingStickersRef = useRef(new Set<string>())
+  const stickerMigrationFailuresRef = useRef(new Map<string, { attempts: number; nextRetryAt: number }>())
+  // token + image-content hash -> cloud fileId, so identical sticker
+  // images (library copy + placed copies) upload only once.
+  const uploadedStickerImagesRef = useRef(new Map<string, string>())
 
   useEffect(() => {
     if (!sharedNotice) return
@@ -242,6 +247,76 @@ export function TripProvider({ children }: { children: ReactNode }) {
       }
     })
 
+    // Migrate large inline sticker images (photo stickers, custom
+    // uploads) to cloud file storage so friends see the same stickers.
+    // Small inline SVGs and public-path presets sync inside the trip
+    // JSON and need no upload. Identical images upload once (content
+    // hash); failures keep the local copy with a cooldown, like PDFs.
+    const stickerImageHash = (src: string) => {
+      let hash = 0x811c9dc5
+      for (let i = 0; i < src.length; i += 1) {
+        hash ^= src.charCodeAt(i)
+        hash = Math.imul(hash, 0x01000193)
+      }
+      return `${src.length}-${(hash >>> 0).toString(36)}`
+    }
+    const needsStickerUpload = (sticker: Sticker) =>
+      sticker.src.startsWith('data:') &&
+      sticker.src.length > MAX_INLINE_STICKER_SRC &&
+      !sticker.cloudFileId
+    const migrateLocalStickers = async (trip: Trip) => {
+      const token = trip.sharedToken
+      if (!token) return
+      const pendingBySrc = new Map<string, Sticker>()
+      trip.stickers.filter(needsStickerUpload).forEach((sticker) => {
+        if (!pendingBySrc.has(sticker.src)) pendingBySrc.set(sticker.src, sticker)
+      })
+      for (const [src, sticker] of Array.from(pendingBySrc.entries())) {
+        const key = `${token}:${stickerImageHash(src)}`
+        const assignFileId = (fileId: string) =>
+          setTrips((current) => current.map((item) => item.sharedToken !== token ? item : {
+            ...item,
+            stickers: item.stickers.map((entry) =>
+              entry.src === src && !entry.cloudFileId ? { ...entry, cloudFileId: fileId } : entry),
+          }))
+        const alreadyUploaded = uploadedStickerImagesRef.current.get(key)
+        if (alreadyUploaded) {
+          assignFileId(alreadyUploaded)
+          continue
+        }
+        if (migratingStickersRef.current.has(key)) continue
+        const failure = stickerMigrationFailuresRef.current.get(key)
+        if (failure && (failure.attempts >= 3 || Date.now() < failure.nextRetryAt)) continue
+        const blob = dataUrlToBlob(src)
+        if (!blob) continue
+        migratingStickersRef.current.add(key)
+        setStatus(trip.id, 'syncing', '同步貼紙中…')
+        try {
+          const ext = (blob.type.split('/')[1] || 'png').replace('svg+xml', 'svg').replace('jpeg', 'jpg')
+          const uploaded = await uploadSharedStickerImage(trip, blob, `${sticker.name || 'sticker'}.${ext}`)
+          uploadedStickerImagesRef.current.set(key, uploaded.fileId)
+          stickerMigrationFailuresRef.current.delete(key)
+          assignFileId(uploaded.fileId)
+          // Fingerprint now includes the cloudFileId, so the watch below
+          // debounce-pushes the reference to friends automatically.
+        } catch {
+          const attempts = (failure?.attempts ?? 0) + 1
+          stickerMigrationFailuresRef.current.set(key, { attempts, nextRetryAt: Date.now() + 60_000 })
+          if (attempts >= 3) {
+            setSharedNotice('有貼紙圖片未能同步上雲端，貼紙仍保留喺你嘅裝置；檢查網絡後重新整理再試。')
+            setStatus(trip.id, 'error', '貼紙同步失敗')
+          }
+        } finally {
+          migratingStickersRef.current.delete(key)
+        }
+      }
+    }
+    trips.forEach((trip) => {
+      if (canPush(trip) && trip.stickers.some(needsStickerUpload)) {
+        void migrateLocalStickers(trip)
+      }
+    })
+
     // Watch local edits -> debounce push. Viewers get reverted to cloud.
     trips.forEach((trip) => {
       if (!trip.sharedToken) return
@@ -275,9 +350,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
     const poll = async () => {
       for (const trip of tripsRef.current) {
         if (!trip.sharedToken) continue
-        // Retry any PDF migration whose cooldown has elapsed.
+        // Retry any PDF/sticker migration whose cooldown has elapsed.
         if (canPush(trip) && trip.reservations.some((r) => r.fileDataUrl && !r.fileId)) {
           void migrateLocalPdfs(trip)
+        }
+        if (canPush(trip) && trip.stickers.some(needsStickerUpload)) {
+          void migrateLocalStickers(trip)
         }
         if (pushingRef.current.has(trip.sharedToken)) continue
         try {
@@ -333,7 +411,6 @@ export function TripProvider({ children }: { children: ReactNode }) {
         const imported = withDefaults({
           ...record.trip,
           id: idTaken ? makeUniqueId('shared-trip') : record.trip.id,
-          stickers: [],
         })
         imported.sharedToken = record.token
         imported.sharedVersion = record.version
@@ -357,7 +434,17 @@ export function TripProvider({ children }: { children: ReactNode }) {
       deleteChecklist: (tripId, itemId) => editNested(tripId, (trip) => ({ ...trip, checklist: trip.checklist.filter((item) => item.id !== itemId) })),
       addSticker: (tripId, sticker) => { const id = makeUniqueId('sticker'); editNested(tripId, (trip) => ({ ...trip, stickers: [...trip.stickers, { ...sticker, id }] })); return id },
       updateSticker: (tripId, stickerId, patch) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.map((item) => item.id === stickerId ? { ...item, ...patch } : item) })),
-      deleteSticker: (tripId, stickerId) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.filter((item) => item.id !== stickerId) })),
+      deleteSticker: (tripId, stickerId) => {
+        const trip = trips.find((item) => item.id === tripId)
+        const target = trip?.stickers.find((item) => item.id === stickerId)
+        editNested(tripId, (item) => ({ ...item, stickers: item.stickers.filter((entry) => entry.id !== stickerId) }))
+        // Best-effort cloud image cleanup, unless another sticker (e.g.
+        // the library copy) still references the same image.
+        if (trip?.sharedToken && target?.cloudFileId &&
+            !trip.stickers.some((item) => item.id !== stickerId && item.cloudFileId === target.cloudFileId)) {
+          void deleteSharedFile(trip, target.cloudFileId)
+        }
+      },
       setStickersLockedForPage: (tripId, pageKey, locked) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.map((item) => item.kind !== 'library' && item.pageKey === pageKey ? { ...item, locked } : item) })),
       addReservation: (tripId, reservation) => editNested(tripId, (trip) => ({ ...trip, reservations: [...trip.reservations, { ...reservation, id: makeUniqueId('reservation'), createdAt: new Date().toISOString() }] })),
       updateReservation: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, reservations: trip.reservations.map((item) => item.id === id ? { ...item, ...patch } : item) })),

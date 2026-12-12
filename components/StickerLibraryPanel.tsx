@@ -4,6 +4,8 @@ import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'luc
 import { useMemo, useRef, useState } from 'react'
 import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
 import { placementFromClientPoint, readStickerImage } from '@/lib/sticker-utils'
+import { isSharedReadOnly } from '@/lib/shared-trip'
+import { stickerImageSrc } from '@/lib/shared-sync'
 import { PhotoStickerMaker, type MadePhotoSticker } from './PhotoStickerMaker'
 import { useTrips } from '@/lib/store'
 import { Sticker, Trip } from '@/lib/types'
@@ -23,12 +25,15 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
   const [dropActive, setDropActive] = useState(false)
   const { addSticker, updateSticker, deleteSticker, setSelectedStickerId, setStickersLockedForPage, storageWarning } = useTrips()
 
+  // View-only / removed friends see the stickers but cannot add, place,
+  // lock or delete them.
+  const readOnly = isSharedReadOnly(trip)
   const library = trip.stickers.filter((sticker) => sticker.kind === 'library')
   const placed = trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === targetPage)
   const unlockedCount = placed.filter((sticker) => !sticker.locked).length
 
   const uploadFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return
+    if (readOnly || !files || files.length === 0) return
     setUploading(true)
     try {
       const processed = await Promise.all(Array.from(files).map((file) => readStickerImage(file)))
@@ -58,7 +63,8 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
     return PRESET_STICKERS.filter((sticker) => sticker.category === presetCategory)
   }, [presetCategory, presetSearch])
 
-  const placeOnPage = (data: { src: string; name: string; width: number; height: number; rotation: number }, feedbackId: string, jitter = false) => {
+  const placeOnPage = (data: { src: string; name: string; width: number; height: number; rotation: number; cloudFileId?: string }, feedbackId: string, jitter = false) => {
+    if (readOnly) return
     const highest = Math.max(0, ...trip.stickers.map((item) => item.zIndex))
     const offset = jitter ? Math.round((Math.random() - 0.5) * 140) : (placed.length % 5) * 18 - 36
     const offsetY = jitter ? Math.round((Math.random() - 0.5) * 110) : offset
@@ -75,6 +81,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
     })
     const createdId = addSticker(trip.id, {
       src: data.src,
+      cloudFileId: data.cloudFileId,
       name: data.name,
       width: data.width,
       height: data.height,
@@ -93,7 +100,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
 
   const placeSticker = (asset: Sticker) => {
     placeOnPage(
-      { src: asset.src, name: asset.name, width: asset.width, height: asset.height, rotation: asset.rotation },
+      { src: asset.src, cloudFileId: asset.cloudFileId, name: asset.name, width: asset.width, height: asset.height, rotation: asset.rotation },
       asset.id,
     )
   }
@@ -133,7 +140,11 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
 
   return (
     <div className={`sticker-library-panel ${compact ? 'compact' : ''}`}>
-      <PhotoStickerMaker onPlace={placePhotoSticker} onSaveToLibrary={savePhotoStickerToLibrary} />
+      {readOnly ? (
+        <p className="sticker-warning">唯讀模式：你可以睇到朋友貼嘅貼紙，但唔可以加、郁或者刪除。</p>
+      ) : (
+        <PhotoStickerMaker onPlace={placePhotoSticker} onSaveToLibrary={savePhotoStickerToLibrary} />
+      )}
 
       <section className="preset-sticker-section" aria-label="手帳貼紙庫">
         <div className="preset-sticker-head">
@@ -172,6 +183,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
               <button
                 key={presetSticker.id}
                 type="button"
+                disabled={readOnly}
                 className={`preset-sticker-item ${addedAssetId === presetSticker.id ? 'added' : ''}`}
                 onClick={() => placePreset(presetSticker)}
                 title={`貼「${presetSticker.name}」到此頁`}
@@ -189,6 +201,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
         )}
       </section>
 
+      {!readOnly && (
       <div
         className={`sticker-upload-zone ${dropActive ? 'active' : ''}`}
         onDragOver={(event) => {
@@ -228,6 +241,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
           }}
         />
       </div>
+      )}
 
       {storageWarning && <div className="sticker-warning">{storageWarning}</div>}
 
@@ -237,31 +251,35 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
             <div
               key={sticker.id}
               className="sticker-library-row"
-              draggable
+              draggable={!readOnly}
               onDragStart={(event) => {
                 event.dataTransfer.setData('application/x-cathy-sticker', sticker.id)
                 event.dataTransfer.effectAllowed = 'copy'
               }}
               title="拖曳到畫面任意位置，或按右方加入"
             >
-              <img src={sticker.src} alt={sticker.name} draggable={false} />
+              <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} />
               <span title={sticker.name}>{sticker.name}</span>
-              <button
-                type="button"
-                className={`sticker-add-button ${addedAssetId === sticker.id ? 'added' : ''}`}
-                onClick={() => placeSticker(sticker)}
-              >
-                {addedAssetId === sticker.id ? <><Check size={14} />已貼上</> : <><Plus size={14} />貼到此頁</>}
-              </button>
-              <button
-                type="button"
-                className="mini-action danger"
-                onClick={() => deleteSticker(trip.id, sticker.id)}
-                aria-label={`刪除素材 ${sticker.name}`}
-                title="刪除素材"
-              >
-                <Trash2 size={14} />
-              </button>
+              {!readOnly && (
+                <>
+                  <button
+                    type="button"
+                    className={`sticker-add-button ${addedAssetId === sticker.id ? 'added' : ''}`}
+                    onClick={() => placeSticker(sticker)}
+                  >
+                    {addedAssetId === sticker.id ? <><Check size={14} />已貼上</> : <><Plus size={14} />貼到此頁</>}
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-action danger"
+                    onClick={() => deleteSticker(trip.id, sticker.id)}
+                    aria-label={`刪除素材 ${sticker.name}`}
+                    title="刪除素材"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
             </div>
           ))
         ) : (
@@ -273,6 +291,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
         <div className="placed-stickers-section">
           <div className="placed-stickers-head">
             <span>此頁已放置 {placed.length} 張貼紙</span>
+            {!readOnly && (
             <div className="placed-stickers-bulk">
               {unlockedCount > 0 ? (
                 <button
@@ -295,11 +314,12 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
                 </button>
               )}
             </div>
+            )}
           </div>
           <div className="placed-stickers-list">
             {placed.map((sticker) => (
               <div key={sticker.id} className={`placed-sticker-chip ${sticker.locked ? 'is-locked' : ''}`}>
-                <img src={sticker.src} alt={sticker.name} onClick={() => setSelectedStickerId(sticker.id)} />
+                <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} onClick={() => setSelectedStickerId(sticker.id)} />
                 <button
                   type="button"
                   className="chip-name"
@@ -308,24 +328,28 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
                 >
                   {sticker.name}
                 </button>
-                <button
-                  type="button"
-                  className="mini-action"
-                  onClick={() => updateSticker(trip.id, sticker.id, { locked: !sticker.locked })}
-                  title={sticker.locked ? '解鎖移動' : '固定此貼紙'}
-                  aria-label={sticker.locked ? '解鎖移動' : '固定此貼紙'}
-                >
-                  {sticker.locked ? <Lock size={13} /> : <Unlock size={13} />}
-                </button>
-                <button
-                  type="button"
-                  className="mini-action danger"
-                  onClick={() => deleteSticker(trip.id, sticker.id)}
-                  title="從此頁移除"
-                  aria-label="從此頁移除"
-                >
-                  <Trash2 size={13} />
-                </button>
+                {!readOnly && (
+                  <>
+                    <button
+                      type="button"
+                      className="mini-action"
+                      onClick={() => updateSticker(trip.id, sticker.id, { locked: !sticker.locked })}
+                      title={sticker.locked ? '解鎖移動' : '固定此貼紙'}
+                      aria-label={sticker.locked ? '解鎖移動' : '固定此貼紙'}
+                    >
+                      {sticker.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action danger"
+                      onClick={() => deleteSticker(trip.id, sticker.id)}
+                      title="從此頁移除"
+                      aria-label="從此頁移除"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </>
+                )}
               </div>
             ))}
           </div>

@@ -160,7 +160,7 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
             <Link2 size={16} />{busy ? '建立緊…' : '建立邀請連結'}
           </button>
         </div>
-        <p className="muted-small">行程、預算、購物、檢查清單同預約 PDF 都會同步俾朋友；只有貼紙留喺各自裝置，唔會上雲端。</p>
+        <p className="muted-small">行程、預算、購物、檢查清單、預約 PDF 同貼紙都會同步俾朋友，朋友會喺同一頁見到你貼嘅貼紙。</p>
         {error && <div className="form-error" role="alert">{error}</div>}
       </section>
     )
@@ -250,7 +250,7 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
           </button>
         </div>
       )}
-      {!isRemoved && <p className="muted-small">預約 PDF 會同步俾所有人預覽同下載；只有貼紙留喺各自裝置，唔會同步。</p>}
+      {!isRemoved && <p className="muted-small">預約 PDF 同貼紙都會同步俾所有人，朋友喺同一頁會見到你貼嘅貼紙。</p>}
       {sharedNotice && <div className="shared-notice" role="status">{sharedNotice}</div>}
       {error && <div className="form-error" role="alert">{error}</div>}
     </section>
