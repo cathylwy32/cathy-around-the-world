@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Check, ExternalLink, ImagePlus, Lock } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, ImagePlus, Lock, Trash2, Unlock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { StickerLibraryPanel } from '@/components/StickerLibraryPanel'
@@ -9,7 +9,7 @@ import { useTrips } from '@/lib/store'
 
 export default function StudioPage({ params }: { params: { id: string } }) {
   const router = useRouter()
-  const { getTrip, setStudioTargetPage, setStickerEditOpen, setStickersLockedForPage, setSelectedStickerId } = useTrips()
+  const { getTrip, setStudioTargetPage, setStickerEditOpen, setStickersLockedForPage, setSelectedStickerId, selectedStickerId, updateSticker, deleteSticker } = useTrips()
   const trip = getTrip(params.id)
   const [targetPage, setTargetPage] = useState(`/trip/${params.id}`)
 
@@ -84,9 +84,9 @@ export default function StudioPage({ params }: { params: { id: string } }) {
               <span>裝飾目標頁面</span>
               <select value={targetPage} onChange={(event) => handlePageChange(event.target.value)}>
                 {pageOptions.map((option) => (
-                  <option key={option.path} value={option.path}>{option.label}（{option.path}）</option>
+                  <option key={option.path} value={option.path}>{option.label}</option>
                 ))}
-                {!currentOptionExists && <option value={targetPage}>{targetPage}</option>}
+                {!currentOptionExists && <option value={targetPage}>目前頁面</option>}
               </select>
             </label>
             <div className="studio-placement-count">
@@ -94,14 +94,58 @@ export default function StudioPage({ params }: { params: { id: string } }) {
             </div>
           </div>
 
-          <div className="global-sticker-empty">
-            <ImagePlus size={28} />
-            <h2>自由貼貼紙畫布</h2>
-            <p>
-              你可以把右側素材直接拖曳到這片畫布任意位置，或點「貼到此頁」放到畫面中央。
-              點一下貼紙可顯示縮放手把與旋轉／固定／刪除按鈕；想看著實際頁面排版，按右上角「去該頁直接對位」即可！
-            </p>
-          </div>
+          {placed.length ? (
+            <div className="studio-canvas">
+              <div className="studio-canvas-head">
+                <h2>自由貼貼紙畫布</h2>
+                <p>呢一頁嘅貼紙整齊排列喺下面，撳一張可以選取、固定或者刪除；想睇實際頁面排版，按右上角「去該頁直接對位」。</p>
+              </div>
+              <div className="studio-canvas-grid">
+                {[...placed].sort((a, b) => a.zIndex - b.zIndex).map((sticker) => (
+                  <div
+                    key={sticker.id}
+                    className={`studio-canvas-tile ${selectedStickerId === sticker.id ? 'selected' : ''}`}
+                    onClick={() => setSelectedStickerId(sticker.id)}
+                    title={sticker.name}
+                  >
+                    <div className="studio-canvas-thumb">
+                      <img src={sticker.src} alt={sticker.name} draggable={false} />
+                    </div>
+                    <span className="studio-canvas-name">{sticker.name}</span>
+                    <div className="studio-canvas-actions">
+                      <button
+                        type="button"
+                        className="mini-action"
+                        title={sticker.locked ? '解鎖貼紙' : '固定貼紙'}
+                        aria-label={sticker.locked ? '解鎖貼紙' : '固定貼紙'}
+                        onClick={(event) => { event.stopPropagation(); updateSticker(trip.id, sticker.id, { locked: !sticker.locked }) }}
+                      >
+                        {sticker.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-action danger"
+                        title="刪除貼紙"
+                        aria-label="刪除貼紙"
+                        onClick={(event) => { event.stopPropagation(); deleteSticker(trip.id, sticker.id); if (selectedStickerId === sticker.id) setSelectedStickerId(null) }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="global-sticker-empty">
+              <ImagePlus size={28} />
+              <h2>自由貼貼紙畫布</h2>
+              <p>
+                你可以把右側素材直接拖曳到這片畫布任意位置，或點「貼到此頁」放到畫面中央。
+                貼咗嘅貼紙會整齊顯示喺呢度；想看著實際頁面排版，按右上角「去該頁直接對位」即可！
+              </p>
+            </div>
+          )}
         </section>
 
         <aside className="studio-sidebar panel">
