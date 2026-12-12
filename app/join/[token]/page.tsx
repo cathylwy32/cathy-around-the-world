@@ -2,7 +2,7 @@
 
 import { CalendarHeart, Cloud, Eye, LoaderCircle, UsersRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTrips } from '@/lib/store'
 import {
   fetchSharedTrip,
@@ -19,6 +19,7 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
   const [name, setName] = useState(() => getDisplayName())
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
+  const autoJoinAttempted = useRef(false)
   const alreadyJoined = trips.some((trip) => trip.sharedToken === params.token)
 
   useEffect(() => {
@@ -29,21 +30,42 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
     return () => { cancelled = true }
   }, [params.token])
 
-  const join = async () => {
-    if (!record) return
-    const cleanName = name.trim() || '朋友'
+  const joinWithName = useCallback(async (cleanName: string, current: SharedRecordResponse) => {
     setJoining(true)
     setError(null)
     try {
       setDisplayName(cleanName)
-      const joined = alreadyJoined ? record : await joinSharedTrip(params.token, cleanName)
+      const joined = alreadyJoined ? current : await joinSharedTrip(params.token, cleanName)
       const tripId = importSharedTrip(joined, joined.viewOnly ? 'viewer' : 'editor')
-      router.push(`/trip/${tripId}`)
+      router.replace(`/trip/${tripId}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : '加入失敗，請稍後再試。')
       setJoining(false)
     }
+  }, [alreadyJoined, importSharedTrip, params.token, router])
+
+  const join = () => {
+    if (!record) return
+    void joinWithName(name.trim() || '朋友', record)
   }
+
+  // Remembered friends should not have to type their name (or tap join)
+  // every time they open the invite link: if this device already joined
+  // the trip, or a display name is saved, go straight to the itinerary.
+  // Add ?rename=1 to the link to change the saved name instead.
+  useEffect(() => {
+    if (!record || autoJoinAttempted.current) return
+    const params2 = new URLSearchParams(window.location.search)
+    if (params2.has('rename')) return
+    const savedName = getDisplayName().trim()
+    if (!alreadyJoined && !savedName) return
+    autoJoinAttempted.current = true
+    const timer = window.setTimeout(() => {
+      void joinWithName(savedName || name.trim() || '朋友', record)
+    }, 350)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record, alreadyJoined])
 
   if (error && !record) {
     return (
@@ -58,12 +80,12 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
     )
   }
 
-  if (!record) {
+  if (!record || (joining && getDisplayName().trim())) {
     return (
       <div className="page-wrap">
         <div className="empty-state">
           <LoaderCircle size={28} className="route-segment-spinner" />
-          <h3>載入緊朋友嘅行程…</h3>
+          <h3>{record ? `以「${getDisplayName().trim()}」身份入緊行程…` : '載入緊朋友嘅行程…'}</h3>
         </div>
       </div>
     )
