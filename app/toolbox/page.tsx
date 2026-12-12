@@ -3,6 +3,7 @@
 import { ArrowUpDown, Check, Info, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TripPicker } from '@/components/TripPicker'
+import { BackgroundWeatherPicker } from '@/components/WeatherBackground'
 import { CURRENCIES, currencyLabel, formatFxAmount, formatFxNumber, isCurrencyCode, type CurrencyCode } from '@/lib/fx'
 import { useTrips } from '@/lib/store'
 
@@ -246,6 +247,18 @@ export default function ToolboxPage() {
               {' · 每 60 秒自動刷新。實際換匯請以銀行或信用卡公司的匯率為準。'}
             </span>
           </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-heading">
+            <div><h2>背景天氣動畫</h2><p>全站背景會跟住天氣郁，揀完即刻生效。</p></div>
+          </div>
+          <BackgroundWeatherPicker />
+          <p className="background-weather-note">
+            「自動」會跟目前旅程目的地而家嘅天氣：晴天出陽光、落雪出雪花、落雨出雨絲、多雲出飄雲，
+            陣雨（太陽雨）會出彩虹。亦可以手動揀落雪、陽光、彩虹、落雨、多雲或者北極光，或者完全關閉。
+            側欄底部都可以隨時切換。
+          </p>
         </section>
       </div>
     </div>

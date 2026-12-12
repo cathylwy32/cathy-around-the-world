@@ -43,6 +43,8 @@
 - [x] 貼紙按日子分開（Cathy 回報 Day 1/2/3 貼紙全部同一個位）：行程頁貼紙 pageKey 改帶日子 `/trip/<id>#day-<n>`，每個人日獨立顯示/鎖定/刪除；selectedDay 同步入 store context（overlay/drawer 知道而家邊日）兼 URL `?day=<n>`（開連結直達嗰日、無參數預設 Day 1，join 流程不變）；舊貼紙（pageKey `/trip/<id>` 無日子）一律當 Day 1（matcher 統一處理 overlay/studio 畫布/素材庫清單/全部鎖定，唔會唔見或每頁都出）；工作室下拉分「行程規劃 Day 1、Day 2…」按實際日數，由行程頁 Day N 開工作室/drawer 預設對應嗰日，返回行程頁返去啱嗰一日（`pageKeyToRoute`）；雲端 sanitize 保留新格式、舊格式 normalize 做 `#day-1`、危險 pageKey 剝走，merge 保留日子，朋友同步後每人日貼紙正確；其他頁面貼紙行為不變。
 - [x] 主人移出朋友（Cathy 要求）：record 加 `removedNames`；`POST /api/shared/[token]/members/remove|restore` 只有主人（owner secret）可呼叫、唔可以刪主人自己；被移出者由 members 移除兼名字封鎖——同名再 join 403、PUT 同步（`x-member-name` header）403、PDF 上傳/刪除 403，stale client 推送唔可以復活已移出成員。Client：分享 panel 主人撳朋友 chip ✕ 移出、已移出名單可「允許重新加入」（朋友再開連結返嚟）；被移出者 poll 到即變唯讀、停止 push、本機副本保留，join 頁顯示已被移出唔會 auto-join 重試。身份靠名字＋連結，改名理論上入得返，屬無登入設計固有限制，UI 無誇大。
 
+- [x] 天氣動態背景（Cathy 要求落雪/陽光/彩虹，追加北極光）：全站 fixed 背景層（`components/WeatherBackground.tsx` + `lib/background-weather.ts`，純 CSS 粒子、pointer-events none、內容 z-index 之下唔擋貼紙/drawer/modal、prefers-reduced-motion 停動畫、print 隱藏）。效果：落雪（雪花飄落+左右搖）、陽光（暖色光暈+慢轉光線+漂浮光塵）、彩虹（柔和彩虹弧+雲+陽光）、落雨（斜雨絲）、多雲（飄雲）、北極光（深藍綠夜空漸變集中頂部、綠/紫光帶波動、閃爍星星；手動專屬）。模式存 settings localStorage（`backgroundWeather`，預設 auto）：auto 跟目前旅程目的地現時天氣（自訂天氣城市優先，否則行程 weather.location/標題城市推斷，推斷唔到或 API 失敗靜靜 fallback 陽光唔報錯；sunny→陽光、snowy→落雪、rainy→落雨、cloudy/overcast→多雲、WMO 80/81 陣雨→彩虹；15 分鐘刷新、背景 tab 唔 fetch）；手動可揀自動/陽光/落雪/彩虹/落雨/多雲/北極光/關閉，即刻生效。選擇器喺側欄底部（手機 drawer 都有）同工具箱「背景天氣動畫」卡，狀態同步。
+
 ## 尚待 Cathy 決定／未做
 
 - [ ] 是否 commit 並 push 上 GitHub（目前只留在本機 working tree）。

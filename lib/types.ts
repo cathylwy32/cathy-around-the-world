@@ -13,5 +13,6 @@ export type TripMember = { id: string; name: string; email: string; role: Member
 export type SharedRole = 'owner' | 'editor' | 'viewer'
 export type Countdown = { title: string; dateTime: string }
 export type EffectKind = 'snow' | 'leaf' | 'star' | 'heart'
-export type UserSettings = { themeColor: string; fontSize: number; effectEnabled: boolean; effectKind: EffectKind; effectSpeed: 'slow' | 'normal' | 'fast'; effectCount: number; activeTripId: string }
+export type BackgroundWeatherMode = 'auto' | 'sunny' | 'snowy' | 'rainbow' | 'rainy' | 'cloudy' | 'aurora' | 'off'
+export type UserSettings = { themeColor: string; fontSize: number; effectEnabled: boolean; effectKind: EffectKind; effectSpeed: 'slow' | 'normal' | 'fast'; effectCount: number; activeTripId: string; backgroundWeather: BackgroundWeatherMode }
 export type Trip = { id: string; title: string; startDate: string; endDate: string; status: 'planning' | 'in-progress' | 'completed'; coverImage: string; dailyItinerary: DailyPlan[]; budget: { total: number }; checklist: ChecklistItem[]; stickers: Sticker[]; reservations: Reservation[]; shopping: ShoppingItem[]; members: TripMember[]; shareEnabled: boolean; shareToken: string; countdown: Countdown | null; sharedToken?: string; sharedVersion?: number; sharedRole?: SharedRole; sharedViewOnly?: boolean; ownerSecret?: string; sharedRemoved?: boolean; sharedRemovedNames?: string[] }

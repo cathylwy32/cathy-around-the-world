@@ -1713,3 +1713,242 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .shared-owner-actions .button { flex: 1 1 auto; }
   .join-panel { padding: 22px; }
 }
+
+/* Animated weather background (snow / sunshine / rainbow / rain / clouds).
+   Fixed layer behind content: main content sits above it (z-index 2),
+   sidebar/drawer/modal/sticker layers are all higher still. */
+.main-content { position: relative; z-index: 2; }
+.weather-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.weather-bg-sunny { background: linear-gradient(180deg, rgba(255, 214, 140, 0.20), rgba(255, 244, 214, 0.05) 55%, transparent); }
+.weather-bg-snowy { background: linear-gradient(180deg, rgba(196, 222, 246, 0.28), rgba(240, 247, 255, 0.08) 60%, transparent); }
+.weather-bg-rainy { background: linear-gradient(180deg, rgba(148, 178, 205, 0.26), rgba(210, 226, 240, 0.08) 60%, transparent); }
+.weather-bg-cloudy { background: linear-gradient(180deg, rgba(188, 200, 205, 0.30), rgba(232, 238, 240, 0.10) 60%, transparent); }
+.weather-bg-rainbow { background: linear-gradient(180deg, rgba(186, 224, 252, 0.28), rgba(255, 241, 214, 0.10) 60%, transparent); }
+
+/* Snow: soft flakes drifting down with a gentle sideways sway */
+.weather-snowflake {
+  position: absolute;
+  top: -16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0 55%, rgba(255, 255, 255, 0.55) 100%);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  animation-name: weather-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes weather-snow-fall {
+  0% { transform: translate3d(0, -4vh, 0); }
+  25% { transform: translate3d(var(--sway, 22px), 26vh, 0); }
+  50% { transform: translate3d(calc(var(--sway, 22px) * -0.7), 52vh, 0); }
+  75% { transform: translate3d(var(--sway, 22px), 78vh, 0); }
+  100% { transform: translate3d(0, 106vh, 0); }
+}
+
+/* Rain: thin slanted streaks */
+.weather-raindrop {
+  position: absolute;
+  top: -90px;
+  width: 1.5px;
+  height: 72px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, transparent, rgba(96, 140, 185, 0.75));
+  transform: rotate(11deg);
+  animation-name: weather-rain-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes weather-rain-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(11deg); }
+  100% { transform: translate3d(-16vh, 112vh, 0) rotate(11deg); }
+}
+
+/* Sunshine: warm glow top-right, slow rays, floating light motes */
+.weather-sun-glow {
+  position: absolute;
+  top: -22vmax;
+  right: -14vmax;
+  width: 58vmax;
+  height: 58vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 205, 96, 0.55) 0%, rgba(255, 190, 80, 0.28) 34%, rgba(255, 190, 80, 0) 68%);
+  animation: weather-sun-breathe 9s ease-in-out infinite;
+}
+.weather-sun-rays {
+  position: absolute;
+  top: -34vmax;
+  right: -26vmax;
+  width: 82vmax;
+  height: 82vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 205, 96, 0.10) 0deg 7deg, transparent 7deg 16deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+  animation: weather-sun-spin 90s linear infinite;
+}
+@keyframes weather-sun-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+@keyframes weather-sun-spin { to { transform: rotate(360deg); } }
+.weather-sun-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 150, 0.95), rgba(255, 224, 150, 0));
+  animation-name: weather-mote-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+@keyframes weather-mote-float {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.25; }
+  50% { transform: translate3d(18px, -34px, 0); opacity: 0.85; }
+}
+
+/* Clouds: soft pillowy shapes drifting across */
+.weather-cloud {
+  position: absolute;
+  left: -260px;
+  width: 190px;
+  height: 54px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.55) 70%, transparent);
+  filter: blur(2px);
+  animation-name: weather-cloud-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.weather-cloud::before,
+.weather-cloud::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+}
+.weather-cloud::before { width: 92px; height: 92px; left: 34px; top: -44px; }
+.weather-cloud::after { width: 64px; height: 64px; right: 30px; top: -30px; }
+@keyframes weather-cloud-drift {
+  0% { transform: translate3d(0, 0, 0) scale(var(--cloud-scale, 1)); }
+  100% { transform: translate3d(calc(100vw + 560px), 0, 0) scale(var(--cloud-scale, 1)); }
+}
+
+/* Rainbow: soft arc anchored top-right, gently breathing */
+.weather-rainbow {
+  position: absolute;
+  top: -46vmax;
+  right: -30vmax;
+  width: 92vmax;
+  height: 92vmax;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 52%,
+    rgba(255, 120, 140, 0.30) 56%,
+    rgba(255, 180, 100, 0.30) 60%,
+    rgba(255, 230, 130, 0.32) 64%,
+    rgba(150, 225, 165, 0.30) 68%,
+    rgba(130, 195, 250, 0.30) 72%,
+    rgba(190, 160, 245, 0.28) 76%,
+    transparent 80%
+  );
+  animation: weather-rainbow-breathe 10s ease-in-out infinite;
+}
+@keyframes weather-rainbow-breathe {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
+}
+
+/* Background weather picker (sidebar + toolbox) */
+.background-weather-picker { display: grid; gap: 7px; font-size: 11px; font-weight: 600; color: #6a7572; }
+.background-weather-picker > span { display: inline-flex; align-items: center; gap: 6px; }
+.background-weather-picker select {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid #e1e6e4;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.background-weather-picker.compact { margin: 0 4px 14px; }
+.background-weather-note { margin-top: 10px; font-size: 11px; line-height: 1.65; color: #93a09c; }
+
+@media (max-width: 720px) {
+  .weather-cloud { width: 140px; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather-bg * { animation: none !important; }
+}
+@media print {
+  .weather-bg { display: none !important; }
+}
+
+/* Aurora (manual-only): deep blue-green night sky up top fading out
+   before the card area, slow green/violet light bands, twinkling stars */
+.weather-bg-aurora {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 32, 58, 0.52) 0%,
+    rgba(13, 58, 74, 0.34) 30%,
+    rgba(24, 84, 84, 0.16) 52%,
+    transparent 72%
+  );
+}
+.weather-aurora-band {
+  position: absolute;
+  left: -18%;
+  width: 136%;
+  height: 34vh;
+  border-radius: 50%;
+  filter: blur(26px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.weather-aurora-band.band-a {
+  top: -12vh;
+  background: linear-gradient(100deg, transparent 4%, rgba(64, 255, 170, 0.50) 30%, rgba(64, 220, 200, 0.38) 55%, rgba(140, 120, 255, 0.34) 78%, transparent 96%);
+  animation: weather-aurora-wave-a 16s ease-in-out infinite;
+}
+.weather-aurora-band.band-b {
+  top: -4vh;
+  height: 27vh;
+  background: linear-gradient(95deg, transparent 10%, rgba(120, 255, 190, 0.34) 38%, rgba(90, 200, 255, 0.30) 62%, rgba(200, 130, 255, 0.30) 84%, transparent 97%);
+  animation: weather-aurora-wave-b 22s ease-in-out infinite;
+}
+.weather-aurora-band.band-c {
+  top: 4vh;
+  height: 20vh;
+  background: linear-gradient(105deg, transparent 16%, rgba(80, 255, 205, 0.22) 45%, rgba(170, 140, 255, 0.22) 72%, transparent 92%);
+  animation: weather-aurora-wave-a 28s ease-in-out infinite reverse;
+}
+@keyframes weather-aurora-wave-a {
+  0%, 100% { transform: translate3d(-3%, 0, 0) rotate(-3deg) scaleY(1); opacity: 0.75; }
+  33% { transform: translate3d(2%, 2.4vh, 0) rotate(-1deg) scaleY(1.18); opacity: 1; }
+  66% { transform: translate3d(4.5%, -1.2vh, 0) rotate(-4.5deg) scaleY(0.92); opacity: 0.85; }
+}
+@keyframes weather-aurora-wave-b {
+  0%, 100% { transform: translate3d(3%, 0, 0) rotate(2deg) scaleY(1.1); opacity: 0.65; }
+  50% { transform: translate3d(-2.5%, 3vh, 0) rotate(0deg) scaleY(0.9); opacity: 0.95; }
+}
+.weather-aurora-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.95);
+  animation-name: weather-star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+@keyframes weather-star-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  50% { opacity: 0.95; transform: scale(1.25); }
+}
