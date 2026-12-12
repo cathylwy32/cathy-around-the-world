@@ -3,7 +3,7 @@
 import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
-import { readStickerImage } from '@/lib/sticker-utils'
+import { placementFromClientPoint, readStickerImage } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 import { Sticker, Trip } from '@/lib/types'
 
@@ -42,7 +42,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
           height: item.height,
           rotation: 0,
           zIndex: 1,
-          coordinateSpace: 'viewport',
+          coordinateSpace: 'document',
           kind: 'library',
         })
       })
@@ -61,20 +61,28 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
     const highest = Math.max(0, ...trip.stickers.map((item) => item.zIndex))
     const offset = jitter ? Math.round((Math.random() - 0.5) * 140) : (placed.length % 5) * 18 - 36
     const offsetY = jitter ? Math.round((Math.random() - 0.5) * 110) : offset
-    const centerX = Math.max(18, Math.round(window.innerWidth / 2 - data.width / 2 + offset))
-    const centerY = Math.max(84, Math.round(window.innerHeight / 2 - data.height / 2 + offsetY))
+    // Stick near the centre of what the user is currently looking at,
+    // in document coordinates so it stays with that part of the page.
+    const placement = placementFromClientPoint({
+      clientX: window.innerWidth / 2 + offset,
+      clientY: window.innerHeight / 2 + offsetY,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      pageWidth: document.documentElement.clientWidth || window.innerWidth,
+      width: data.width,
+      height: data.height,
+    })
     const createdId = addSticker(trip.id, {
       src: data.src,
       name: data.name,
       width: data.width,
       height: data.height,
       rotation: data.rotation,
-      x: centerX,
-      y: centerY,
+      ...placement,
       zIndex: highest + 1,
       kind: 'placed',
       pageKey: targetPage,
-      coordinateSpace: 'viewport',
+      coordinateSpace: 'document',
       locked: false,
     })
     setSelectedStickerId(createdId)

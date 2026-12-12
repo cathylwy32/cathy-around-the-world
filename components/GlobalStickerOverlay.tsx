@@ -3,7 +3,7 @@
 import { Lock, RotateCcw, RotateCw, Trash2, Unlock, ZoomIn } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { normalizeStudioTargetPage, resolveRouteTrip } from '@/lib/sticker-utils'
+import { clampStickerRatio, isLegacySticker, migrateSticker, normalizeStudioTargetPage, placementFromClientPoint, resolveRouteTrip } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 import { Sticker } from '@/lib/types'
 
@@ -13,8 +13,10 @@ type DragState = {
   stickerId: string
   startX: number
   startY: number
-  originX: number
+  originXRatio: number
   originY: number
+  pageWidth: number
+  docHeight: number
   originWidth: number
   originHeight: number
   rotation: number
@@ -30,6 +32,7 @@ export function GlobalStickerOverlay() {
     selectedStickerId,
     setSelectedStickerId,
     studioTargetPage,
+    updateTrip,
     addSticker,
     updateSticker,
     deleteSticker,
@@ -38,7 +41,9 @@ export function GlobalStickerOverlay() {
   const trip = resolveRouteTrip(pathname, trips, settings.activeTripId)
   const [urlPage, setUrlPage] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [docHeight, setDocHeight] = useState(0)
   const dragRef = useRef<DragState | null>(null)
+  const migratedRef = useRef<string>('')
 
   const isEditable = isStudio || stickerEditOpen
   const pageKey = trip ? (isStudio ? studioTargetPage || normalizeStudioTargetPage(urlPage, trip.id) : pathname) : pathname
@@ -49,6 +54,43 @@ export function GlobalStickerOverlay() {
     setSelectedStickerId(null)
   }, [pathname, setSelectedStickerId])
 
+  // One-time migration: legacy viewport-pixel stickers become
+  // document-anchored (x as a page-width ratio, y as document px) so
+  // they scroll with the page instead of staying pinned to the screen.
+  useEffect(() => {
+    if (!trip) return
+    const legacy = trip.stickers.filter(isLegacySticker)
+    if (!legacy.length) return
+    const signature = `${trip.id}:${legacy.map((item) => item.id).join(',')}`
+    if (migratedRef.current === signature) return
+    migratedRef.current = signature
+    const pageWidth = document.documentElement.clientWidth || window.innerWidth
+    updateTrip(trip.id, { stickers: trip.stickers.map((sticker) => migrateSticker(sticker, pageWidth)) })
+  }, [trip, updateTrip])
+
+  // The overlay is absolutely positioned over the whole document; keep
+  // its height covering the content (and the lowest sticker, e.g. when
+  // the studio shows another page's stickers) without clipping.
+  useEffect(() => {
+    const measure = () => {
+      const main = document.querySelector('.main-content')
+      const mainBottom = main ? main.getBoundingClientRect().bottom + window.scrollY : 0
+      const stickerBottom = trip
+        ? Math.max(0, ...trip.stickers.filter((item) => item.kind !== 'library').map((item) => item.y + item.height + 48))
+        : 0
+      setDocHeight(Math.max(window.innerHeight, Math.ceil(mainBottom), stickerBottom))
+    }
+    measure()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    const main = document.querySelector('.main-content')
+    if (observer && main) observer.observe(main)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [pathname, trip])
+
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
       const drag = dragRef.current
@@ -57,13 +99,17 @@ export function GlobalStickerOverlay() {
       const dy = event.clientY - drag.startY
 
       if (drag.mode === 'move') {
-        const minX = -drag.originWidth + 32
-        const maxX = window.innerWidth - 32
+        const pageWidth = Math.max(1, document.documentElement.clientWidth || drag.pageWidth)
+        const xRatio = clampStickerRatio(drag.originXRatio + dx / pageWidth, drag.originWidth, pageWidth)
         const minY = -drag.originHeight + 32
-        const maxY = window.innerHeight - 32
-        const nextX = Math.min(maxX, Math.max(minX, Math.round(drag.originX + dx)))
+        const maxY = Math.max(minY, drag.docHeight - 32)
         const nextY = Math.min(maxY, Math.max(minY, Math.round(drag.originY + dy)))
-        updateSticker(drag.tripId, drag.stickerId, { x: nextX, y: nextY })
+        updateSticker(drag.tripId, drag.stickerId, {
+          x: Math.round(xRatio * pageWidth),
+          xRatio,
+          y: nextY,
+          coordinateSpace: 'document',
+        })
       } else {
         const rad = (drag.rotation * Math.PI) / 180
         const localDx = dx * Math.cos(rad) + dy * Math.sin(rad)
@@ -113,14 +159,22 @@ export function GlobalStickerOverlay() {
       if (!asset) return
       const { id: _id, kind: _kind, pageKey: _pageKey, locked: _locked, ...assetData } = asset
       const highest = Math.max(0, ...trip.stickers.map((item) => item.zIndex))
+      const placement = placementFromClientPoint({
+        clientX: event.clientX,
+        clientY: event.clientY,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+        pageWidth: document.documentElement.clientWidth || window.innerWidth,
+        width: asset.width,
+        height: asset.height,
+      })
       const createdId = addSticker(trip.id, {
         ...assetData,
-        x: Math.max(12, Math.round(event.clientX - asset.width / 2)),
-        y: Math.max(12, Math.round(event.clientY - asset.height / 2)),
+        ...placement,
         zIndex: highest + 1,
         kind: 'placed',
         pageKey,
-        coordinateSpace: 'viewport',
+        coordinateSpace: 'document',
         locked: false,
       })
       setSelectedStickerId(createdId)
@@ -168,8 +222,10 @@ export function GlobalStickerOverlay() {
       stickerId: sticker.id,
       startX: event.clientX,
       startY: event.clientY,
-      originX: sticker.x,
+      originXRatio: typeof sticker.xRatio === 'number' ? sticker.xRatio : sticker.x / Math.max(1, document.documentElement.clientWidth || window.innerWidth),
       originY: sticker.y,
+      pageWidth: document.documentElement.clientWidth || window.innerWidth,
+      docHeight: Math.max(docHeight, document.documentElement.scrollHeight),
       originWidth: sticker.width,
       originHeight: sticker.height,
       rotation: sticker.rotation,
@@ -189,8 +245,10 @@ export function GlobalStickerOverlay() {
       stickerId: sticker.id,
       startX: event.clientX,
       startY: event.clientY,
-      originX: sticker.x,
+      originXRatio: typeof sticker.xRatio === 'number' ? sticker.xRatio : sticker.x / Math.max(1, document.documentElement.clientWidth || window.innerWidth),
       originY: sticker.y,
+      pageWidth: document.documentElement.clientWidth || window.innerWidth,
+      docHeight: Math.max(docHeight, document.documentElement.scrollHeight),
       originWidth: sticker.width,
       originHeight: sticker.height,
       rotation: sticker.rotation,
@@ -200,7 +258,7 @@ export function GlobalStickerOverlay() {
   }
 
   return (
-    <div className={`global-sticker-overlay ${isEditable ? 'studio-editable' : 'page-locked'}`} aria-label="全頁貼紙圖層">
+    <div className={`global-sticker-overlay ${isEditable ? 'studio-editable' : 'page-locked'}`} style={{ height: docHeight || undefined }} aria-label="全頁貼紙圖層">
       {stickers.map((sticker) => {
         const isSelected = selectedStickerId === sticker.id
         const isLocked = Boolean(sticker.locked)
@@ -209,7 +267,7 @@ export function GlobalStickerOverlay() {
             key={sticker.id}
             className={`global-sticker ${isSelected ? 'selected' : ''} ${isLocked ? 'is-locked' : ''} ${draggingId === sticker.id ? 'dragging' : ''}`}
             style={{
-              left: sticker.x,
+              left: typeof sticker.xRatio === 'number' ? `${sticker.xRatio * 100}%` : sticker.x,
               top: sticker.y,
               width: sticker.width,
               height: sticker.height,

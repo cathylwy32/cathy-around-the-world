@@ -3,8 +3,10 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd'
 import { ArrowLeft, CalendarCheck, GripVertical, ImagePlus, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { ActivityCard } from '@/components/ActivityCard'
+import { RouteSegment } from '@/components/RouteSegment'
+import { routeSegmentsForDay } from '@/lib/route-utils'
 import { ActivityModal } from '@/components/Modals'
 import { StickerHeartButton } from '@/components/StickerHeartButton'
 import { WeatherSyncCard } from '@/components/WeatherSyncCard'
@@ -30,6 +32,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
   const plan = trip.dailyItinerary.find((item) => item.day === selectedDay) || trip.dailyItinerary[0]
   if (!plan) return <div className="page-wrap"><button className="back-link" onClick={() => router.push('/')}><ArrowLeft size={15} />回到我的旅程</button><div className="empty-state"><h3>這趟旅程還沒有日期</h3><p>請先補上旅程日期，再開始安排每日行程。</p></div></div>
 
+  const routeSegments = routeSegmentsForDay(plan.activities)
   const dayReservations = trip.reservations.filter((item) => item.date === plan.date)
   const defaultCity = trip.dailyItinerary.find((item) => item.weather.location)?.weather.location || ''
   const handleDragEnd = (result: DropResult) => { if (!result.destination || result.destination.index === result.source.index) return; reorderActivities(trip.id, plan.day, result.source.index, result.destination.index) }
@@ -75,7 +78,11 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
               {(provided) => (
                 <div className="timeline" ref={provided.innerRef} {...provided.droppableProps}>
                   {plan.activities.length ? plan.activities.map((activity, index) => (
-                    <Draggable key={activity.id} draggableId={activity.id} index={index}>
+                    <Fragment key={activity.id}>
+                    {routeSegments[index] && (
+                      <RouteSegment from={routeSegments[index]!.from} to={routeSegments[index]!.to} city={plan.weather.location || defaultCity} />
+                    )}
+                    <Draggable draggableId={activity.id} index={index}>
                       {(dragProvided, snapshot) => (
                         <div className="timeline-item" ref={dragProvided.innerRef} {...dragProvided.draggableProps}>
                           <div className="timeline-time">{activity.time}</div>
@@ -96,6 +103,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                         </div>
                       )}
                     </Draggable>
+                    </Fragment>
                   )) : <div className="empty-state"><h3>這天還沒有安排</h3><p>先放進一個想去的地方，讓路線開始長出來。</p></div>}
                   {provided.placeholder}
                   <div className="add-activity-row"><span className="add-activity-line" /><button className="add-link" onClick={() => { setEditingActivity(null); setModalOpen(true) }}><Plus size={15} />新增活動</button><span className="add-activity-line" /></div>

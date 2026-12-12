@@ -1,4 +1,64 @@
-import { Trip } from './types'
+import { Sticker, Trip } from './types'
+
+/**
+ * Sticker coordinates (document-anchored, journal style):
+ * - `y` is a document pixel offset, so a sticker scrolls with the page
+ *   content it was stuck onto.
+ * - `xRatio` is the horizontal position as a fraction (0–1) of the page
+ *   width, so stickers keep roughly the same relative spot across
+ *   window sizes and phone/desktop instead of flying off-screen.
+ * - `x` is kept as the pixel equivalent at placement time for
+ *   backwards compatibility.
+ * Legacy stickers used viewport pixels (`coordinateSpace: 'viewport'`),
+ * which pinned them to the screen while the page scrolled underneath.
+ */
+export const clampStickerRatio = (ratio: number, width: number, pageWidth: number): number => {
+  const safePageWidth = Math.max(1, pageWidth)
+  const min = -(Math.max(0, width) - 32) / safePageWidth
+  const max = (safePageWidth - 32) / safePageWidth
+  return Math.min(max, Math.max(min, ratio))
+}
+
+export function isLegacySticker(sticker: Sticker): boolean {
+  return sticker.kind !== 'library' && (sticker.coordinateSpace !== 'document' || typeof sticker.xRatio !== 'number' || !Number.isFinite(sticker.xRatio))
+}
+
+/** Convert a legacy viewport-pixel sticker to document coordinates. */
+export function migrateSticker(sticker: Sticker, pageWidth: number): Sticker {
+  if (!isLegacySticker(sticker)) return sticker
+  const safePageWidth = Math.max(1, pageWidth)
+  const xRatio = clampStickerRatio((sticker.x || 0) / safePageWidth, sticker.width, safePageWidth)
+  return { ...sticker, xRatio, coordinateSpace: 'document' as const }
+}
+
+/** Left offset in px for a sticker at a given page width. */
+export function stickerLeftPx(sticker: Pick<Sticker, 'x' | 'xRatio'>, pageWidth: number): number {
+  if (typeof sticker.xRatio === 'number' && Number.isFinite(sticker.xRatio)) return sticker.xRatio * pageWidth
+  return sticker.x || 0
+}
+
+/**
+ * Document position for placing a sticker centred on a client point
+ * (click-to-place uses the visible centre; drop uses the pointer).
+ */
+export function placementFromClientPoint(options: {
+  clientX: number
+  clientY: number
+  scrollX: number
+  scrollY: number
+  pageWidth: number
+  width: number
+  height: number
+}): { x: number; xRatio: number; y: number } {
+  const pageWidth = Math.max(1, options.pageWidth)
+  const leftPx = options.clientX + options.scrollX - options.width / 2
+  const xRatio = clampStickerRatio(leftPx / pageWidth, options.width, pageWidth)
+  return {
+    x: Math.round(xRatio * pageWidth),
+    xRatio,
+    y: Math.max(8, Math.round(options.clientY + options.scrollY - options.height / 2)),
+  }
+}
 
 export type StudioPageOption = { label: string; path: string }
 

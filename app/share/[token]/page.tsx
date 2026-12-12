@@ -2,7 +2,10 @@
 
 import { ArrowLeft, Check, Link2, ShieldCheck, UsersRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { Fragment } from 'react'
 import { ActivityCard } from '@/components/ActivityCard'
+import { RouteSegment } from '@/components/RouteSegment'
+import { routeSegmentsForDay } from '@/lib/route-utils'
 import { formatDate } from '@/components/WeatherIcon'
 import { useTrips } from '@/lib/store'
 
@@ -29,26 +32,34 @@ export default function SharedTripPage({ params }: { params: { token: string } }
       </div>
 
       <section className="shared-itinerary" aria-label="分享行程">
-        {trip.dailyItinerary.map((plan) => (
+        {trip.dailyItinerary.map((plan) => {
+          const routeSegments = routeSegmentsForDay(plan.activities)
+          return (
           <div className="shared-day" key={plan.day}>
             <h2>Day {plan.day} · {formatDate(plan.date, true)}</h2>
             {plan.activities.length ? (
               <div className="timeline">
                 {plan.activities.map((activity, index) => (
-                  <div className="timeline-item" key={activity.id}>
+                  <Fragment key={activity.id}>
+                  {routeSegments[index] && (
+                    <RouteSegment from={routeSegments[index]!.from} to={routeSegments[index]!.to} city={plan.weather.location} />
+                  )}
+                  <div className="timeline-item">
                     <div className="timeline-time">{activity.time}</div>
                     <div className="timeline-node" />
                     <div className="activity-card">
                       <ActivityCard activity={activity} previousLocation={index > 0 ? plan.activities[index - 1].location : null} />
                     </div>
                   </div>
+                  </Fragment>
                 ))}
               </div>
             ) : (
               <p className="muted-small">這天還沒有安排。</p>
             )}
           </div>
-        ))}
+          )
+        })}
       </section>
 
       <div className="toolbox-note"><Check size={15} /><span>目前是本機示範分享頁。要跨裝置加入並依角色限制資料，需啟用登入與伺服器權限檢查。</span></div>

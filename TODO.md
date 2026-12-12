@@ -30,6 +30,8 @@
 - [x] 修正：預算與工具頁跟隨所選旅程（之前固定顯示第一趟）；總預算可編輯；檢查清單刪除掣之前無作用；倒數編輯掣之前會誤刪倒數；無旅程時側欄連結去 404；分享頁複製相對路徑而非完整 URL、Email/重複成員驗證；預約 PDF 大小上限與錯誤提示、可移除 PDF；切換旅程時編輯表單殘留；新增旅程日期驗證；活動編輯後按時間重排；旅程卡寫死「Tokyo · Japan」；localStorage 損壞資料防護與儲存空間警告全站顯示。
 - [x] 新增 `README.md`、`.gitignore`、`.dockerignore`；`package.json` 改名、加 `typecheck` script 與 `packageManager`。
 - [x] 手帳貼紙庫：`lib/preset-stickers.ts` 內置 70 張現成手帳風貼紙（旅行 14、和紙膠帶 12、印章標籤 18、可愛圖案 14、美食 12），全部 inline SVG data URL、白邊 die-cut 感、無外部圖片；貼紙工作室加分類 tab + 搜尋 + grid，撳一下即貼到目前頁面（隨機偏移/旋轉、可即刻拖曳縮放旋轉），只有貼咗嗰張先存入 localStorage。
+- [x] 景點之間自動路線 + 預計時間：`app/api/route/route.ts` 地點名經 Nominatim 轉座標（server cache、串行限速、城市 context 消歧義），路線時間/距離經 FOSSGIS OSRM（routing.openstreetmap.de，駕車/步行真 profile；公開 OSRM demo 步行回傳駕車時間故只作駕車 fallback），免 API key。行程頁與分享頁每日時間線在連續景點之間自動插入路線段（中間已有交通活動或相同地點則不顯示），預設自動模式（直線 ≤1.5 公里步行、否則駕車），可切換駕車/步行，附 Google Maps 路線連結；查不到地點時保留 Maps 連結不顯示假時間。結果快取於瀏覽器 localStorage 7 日。
+- [x] 貼紙移位 fix：貼紙改 document-anchored 座標（overlay `position:absolute` 覆蓋全文件、`y` 為文件像素跟頁面捲動、`xRatio` 橫向比例 responsive），舊 `viewport` 貼紙自動一次性遷移（x 換比例、y 保留、唔重複遷移）；放置/拖放/拖曳全部換算新座標，固定語意不變。
 
 ## 尚待 Cathy 決定／未做
 

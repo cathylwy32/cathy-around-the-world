@@ -27,7 +27,15 @@ const withDefaults = (trip: Partial<Trip> & Pick<Trip, 'id' | 'title' | 'startDa
   })),
   budget: { total: typeof trip.budget?.total === 'number' && Number.isFinite(trip.budget.total) ? trip.budget.total : 200000 },
   checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
-  stickers: (Array.isArray(trip.stickers) ? trip.stickers : []).map((sticker) => ({ ...sticker, coordinateSpace: 'viewport' as const, kind: sticker.kind || 'placed', pageKey: sticker.pageKey || `/trip/${trip.id}`, locked: Boolean(sticker.locked) })),
+  stickers: (Array.isArray(trip.stickers) ? trip.stickers : []).map((sticker) => ({
+    ...sticker,
+    // Preserve document coordinates; anything else is legacy viewport
+    // data, migrated once by the overlay where the page width is known.
+    coordinateSpace: sticker.coordinateSpace === 'document' && typeof sticker.xRatio === 'number' ? ('document' as const) : ('viewport' as const),
+    kind: sticker.kind || 'placed',
+    pageKey: sticker.pageKey || `/trip/${trip.id}`,
+    locked: Boolean(sticker.locked),
+  })),
   reservations: Array.isArray(trip.reservations) ? trip.reservations : [],
   shopping: Array.isArray(trip.shopping) ? trip.shopping : [],
   members: Array.isArray(trip.members) && trip.members.length ? trip.members : [{ id: 'owner', name: '我', email: 'local@example.com', role: 'planner' as const, status: 'owner' as const }],
