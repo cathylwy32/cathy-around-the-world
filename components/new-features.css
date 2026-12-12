@@ -1879,7 +1879,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: 12px;
   font-weight: 600;
 }
-.background-weather-picker.compact { margin: 0 4px 14px; }
+.background-weather-picker.compact { margin: 14px 4px 4px; }
+.sidebar { overflow-y: auto; }
 .background-weather-note { margin-top: 10px; font-size: 11px; line-height: 1.65; color: #93a09c; }
 
 @media (max-width: 720px) {
