@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { initialTrips } from './data'
 import { defaultSettings } from './settings'
 import { mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
-import { SharedSyncError, fetchSharedTrip, pushSharedTrip, type SharedRecordResponse } from './shared-sync'
+import { SharedSyncError, dataUrlToBlob, fetchSharedTrip, pushSharedTrip, uploadSharedPdf, type SharedRecordResponse } from './shared-sync'
 import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker, Trip, TripMember, UserSettings } from './types'
 
 const STORAGE_KEY = 'japantrip-trips-v1'
@@ -99,6 +99,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const baselineRef = useRef(new Map<string, string>())
   const pushingRef = useRef(new Set<string>())
   const pushTimersRef = useRef(new Map<string, number>())
+  const migratingPdfsRef = useRef(new Set<string>())
+  const pdfMigrationFailuresRef = useRef(new Map<string, { attempts: number; nextRetryAt: number }>())
 
   useEffect(() => {
     if (!sharedNotice) return
@@ -162,6 +164,53 @@ export function TripProvider({ children }: { children: ReactNode }) {
     const canPush = (trip: Trip) =>
       Boolean(trip.sharedToken) && trip.sharedRole !== 'viewer' && !(trip.sharedViewOnly && trip.sharedRole !== 'owner')
 
+    // Migrate legacy inline reservation PDFs (fileDataUrl, no fileId) to
+    // cloud file storage so friends can see them too. Runs when a trip is
+    // first shared and whenever a shared trip still has local-only PDFs.
+    // Failures keep the local copy and retry with a cooldown, never in a
+    // tight loop; after a few attempts we stop and tell the user.
+    const migrateLocalPdfs = async (trip: Trip) => {
+      const token = trip.sharedToken
+      if (!token) return
+      const pending = trip.reservations.filter((r) => r.fileDataUrl && !r.fileId)
+      for (const reservation of pending) {
+        const key = `${token}:${reservation.id}`
+        if (migratingPdfsRef.current.has(key)) continue
+        const failure = pdfMigrationFailuresRef.current.get(key)
+        if (failure && (failure.attempts >= 3 || Date.now() < failure.nextRetryAt)) continue
+        const blob = dataUrlToBlob(reservation.fileDataUrl as string)
+        if (!blob) continue
+        migratingPdfsRef.current.add(key)
+        setStatus(trip.id, 'syncing', '同步預約 PDF 中…')
+        try {
+          const uploaded = await uploadSharedPdf(trip, blob, reservation.fileName || 'reservation.pdf')
+          pdfMigrationFailuresRef.current.delete(key)
+          setTrips((current) => current.map((item) => item.sharedToken !== token ? item : {
+            ...item,
+            reservations: item.reservations.map((r) => r.id === reservation.id
+              ? { ...r, fileId: uploaded.fileId, fileName: uploaded.fileName, fileSize: uploaded.fileSize, fileDataUrl: undefined }
+              : r),
+          }))
+          // Fingerprint now includes the fileId, so the watch below
+          // debounce-pushes the reference to friends automatically.
+        } catch {
+          const attempts = (failure?.attempts ?? 0) + 1
+          pdfMigrationFailuresRef.current.set(key, { attempts, nextRetryAt: Date.now() + 60_000 })
+          if (attempts >= 3) {
+            setSharedNotice('有預約 PDF 未能同步上雲端，檔案仍保留喺你嘅裝置；檢查網絡後重新整理再試。')
+            setStatus(trip.id, 'error', 'PDF 同步失敗')
+          }
+        } finally {
+          migratingPdfsRef.current.delete(key)
+        }
+      }
+    }
+    trips.forEach((trip) => {
+      if (canPush(trip) && trip.reservations.some((r) => r.fileDataUrl && !r.fileId)) {
+        void migrateLocalPdfs(trip)
+      }
+    })
+
     // Watch local edits -> debounce push. Viewers get reverted to cloud.
     trips.forEach((trip) => {
       if (!trip.sharedToken) return
@@ -194,7 +243,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
     // Poll for friends' changes.
     const poll = async () => {
       for (const trip of tripsRef.current) {
-        if (!trip.sharedToken || pushingRef.current.has(trip.sharedToken)) continue
+        if (!trip.sharedToken) continue
+        // Retry any PDF migration whose cooldown has elapsed.
+        if (canPush(trip) && trip.reservations.some((r) => r.fileDataUrl && !r.fileId)) {
+          void migrateLocalPdfs(trip)
+        }
+        if (pushingRef.current.has(trip.sharedToken)) continue
         try {
           const record = await fetchSharedTrip(trip.sharedToken)
           const local = tripsRef.current.find((item) => item.sharedToken === trip.sharedToken)

@@ -85,6 +85,141 @@ export async function deleteSharedRecord(token: string): Promise<void> {
   await fs.rm(localPath(token), { force: true })
 }
 
+// ---- Reservation PDF files -------------------------------------------
+// Bytes live beside the shared record: shared-files/<token>/<fileId>.pdf
+// in the same private Blob store (local fallback mirrors the layout under
+// .data/shared-files). A small JSON sidecar keeps the original filename
+// for Content-Disposition. fileIds are unguessable and validated against
+// a strict pattern, so no path traversal is possible.
+
+export const newFileId = () => randomBytes(18).toString('base64url') // 144-bit
+
+const fileBlobPath = (token: string, fileId: string) =>
+  `shared-files/${token}/${fileId}.pdf`
+const fileMetaBlobPath = (token: string, fileId: string) =>
+  `shared-files/${token}/${fileId}.json`
+const localFileDir = (token: string) =>
+  path.join(process.cwd(), '.data', 'shared-files', token)
+const localFilePath = (token: string, fileId: string) =>
+  path.join(localFileDir(token), `${fileId}.pdf`)
+const localFileMetaPath = (token: string, fileId: string) =>
+  path.join(localFileDir(token), `${fileId}.json`)
+
+export type SharedFileMeta = { fileName: string; fileSize: number; uploadedAt: string }
+
+export async function writeSharedFile(
+  token: string,
+  fileId: string,
+  data: Buffer,
+  fileName: string,
+): Promise<SharedFileMeta> {
+  const meta: SharedFileMeta = {
+    fileName,
+    fileSize: data.length,
+    uploadedAt: new Date().toISOString(),
+  }
+  if (useBlob()) {
+    const { put } = await import('@vercel/blob')
+    await put(fileBlobPath(token, fileId), data, {
+      access: 'private',
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: 'application/pdf',
+      cacheControlMaxAge: 60,
+    })
+    await put(fileMetaBlobPath(token, fileId), JSON.stringify(meta), {
+      access: 'private',
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: 'application/json',
+      cacheControlMaxAge: 60,
+    })
+    return meta
+  }
+  await fs.mkdir(localFileDir(token), { recursive: true })
+  await fs.writeFile(localFilePath(token, fileId), data)
+  await fs.writeFile(localFileMetaPath(token, fileId), JSON.stringify(meta), 'utf8')
+  return meta
+}
+
+export async function readSharedFile(
+  token: string,
+  fileId: string,
+): Promise<{ body: ReadableStream<Uint8Array> | Buffer; meta: SharedFileMeta } | null> {
+  if (useBlob()) {
+    const { get } = await import('@vercel/blob')
+    const result = await get(fileBlobPath(token, fileId), {
+      access: 'private',
+      useCache: false,
+    })
+    if (!result || result.statusCode !== 200) return null
+    let meta: SharedFileMeta = {
+      fileName: `${fileId}.pdf`,
+      fileSize: result.blob.size,
+      uploadedAt: result.blob.uploadedAt.toISOString(),
+    }
+    try {
+      const metaResult = await get(fileMetaBlobPath(token, fileId), {
+        access: 'private',
+        useCache: false,
+      })
+      if (metaResult && metaResult.statusCode === 200) {
+        const parsed = JSON.parse(await new Response(metaResult.stream).text())
+        if (parsed && typeof parsed.fileName === 'string') {
+          meta = { ...meta, fileName: parsed.fileName }
+        }
+      }
+    } catch {
+      /* filename is cosmetic; fall back to the fileId */
+    }
+    return { body: result.stream, meta }
+  }
+  try {
+    const data = await fs.readFile(localFilePath(token, fileId))
+    let meta: SharedFileMeta = {
+      fileName: `${fileId}.pdf`,
+      fileSize: data.length,
+      uploadedAt: new Date().toISOString(),
+    }
+    try {
+      const parsed = JSON.parse(await fs.readFile(localFileMetaPath(token, fileId), 'utf8'))
+      if (parsed && typeof parsed.fileName === 'string') {
+        meta = { ...meta, fileName: parsed.fileName }
+      }
+    } catch {
+      /* sidecar is optional */
+    }
+    return { body: data, meta }
+  } catch {
+    return null
+  }
+}
+
+export async function deleteSharedFile(token: string, fileId: string): Promise<void> {
+  if (useBlob()) {
+    const { del } = await import('@vercel/blob')
+    await del([fileBlobPath(token, fileId), fileMetaBlobPath(token, fileId)])
+    return
+  }
+  await fs.rm(localFilePath(token, fileId), { force: true })
+  await fs.rm(localFileMetaPath(token, fileId), { force: true })
+}
+
+/** Remove every PDF belonging to a share token (stop-sharing cleanup). */
+export async function deleteAllSharedFiles(token: string): Promise<void> {
+  if (useBlob()) {
+    const { list, del } = await import('@vercel/blob')
+    let cursor: string | undefined
+    do {
+      const page = await list({ prefix: `shared-files/${token}/`, cursor, limit: 1000 })
+      if (page.blobs.length) await del(page.blobs.map((blob) => blob.pathname))
+      cursor = page.hasMore ? page.cursor : undefined
+    } while (cursor)
+    return
+  }
+  await fs.rm(localFileDir(token), { recursive: true, force: true })
+}
+
 /** Public view of a record: never leak the owner secret hash. */
 export function publicRecord(record: SharedTripRecord) {
   return {

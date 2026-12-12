@@ -99,3 +99,62 @@ export function stopSharedTrip(trip: Trip) {
     headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
   })
 }
+
+// ---- Reservation PDF cloud files --------------------------------------
+
+export type SharedPdfUpload = { fileId: string; fileName: string; fileSize: number }
+
+/** URL friends' browsers use to preview/download a shared PDF. */
+export const sharedPdfUrl = (token: string, fileId: string) =>
+  `/api/shared/${token}/files/${fileId}`
+
+export async function uploadSharedPdf(
+  trip: Pick<Trip, 'sharedToken' | 'ownerSecret'>,
+  file: Blob,
+  fileName: string,
+): Promise<SharedPdfUpload> {
+  const form = new FormData()
+  form.append('file', file, fileName)
+  const response = await fetch(`/api/shared/${trip.sharedToken}/files`, {
+    method: 'POST',
+    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    body: form,
+    cache: 'no-store',
+  })
+  const data = (await response.json().catch(() => ({}))) as SharedPdfUpload & { error?: string }
+  if (!response.ok) {
+    throw new SharedSyncError(response.status, data.error || 'PDF 上傳失敗，請稍後再試。')
+  }
+  return data
+}
+
+/** Best-effort cloud cleanup; never blocks the local action. */
+export async function deleteSharedPdf(
+  trip: Pick<Trip, 'sharedToken' | 'ownerSecret'>,
+  fileId: string,
+): Promise<void> {
+  if (!trip.sharedToken) return
+  await fetch(sharedPdfUrl(trip.sharedToken, fileId), {
+    method: 'DELETE',
+    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    cache: 'no-store',
+  }).catch(() => undefined)
+}
+
+/** Convert a legacy inline PDF data URL back into a Blob for migration. */
+export function dataUrlToBlob(dataUrl: string): Blob | null {
+  const match = dataUrl.match(/^data:([^;,]*)(;base64)?,([\s\S]*)$/)
+  if (!match) return null
+  try {
+    const [, mime, isBase64, payload] = match
+    if (isBase64) {
+      const binary = atob(payload)
+      const bytes = new Uint8Array(binary.length)
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+      return new Blob([bytes], { type: mime || 'application/pdf' })
+    }
+    return new Blob([decodeURIComponent(payload)], { type: mime || 'application/pdf' })
+  } catch {
+    return null
+  }
+}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeTripForShare } from '@/lib/shared-trip'
 import {
   MAX_TRIP_BYTES,
+  deleteAllSharedFiles,
   deleteSharedRecord,
   isValidToken,
   publicRecord,
@@ -115,6 +116,13 @@ export async function DELETE(
   if (!record) return notFound()
   if (!secretMatches(ownerSecretOf(request), record.ownerSecretHash)) {
     return NextResponse.json({ error: '只有旅程主人可以停止分享。' }, { status: 403 })
+  }
+  // Remove the cloud PDFs too. The record goes last; file downloads check
+  // the record first, so even a cleanup hiccup cannot leak a PDF.
+  try {
+    await deleteAllSharedFiles(params.token)
+  } catch {
+    /* best effort: record deletion below still revokes access */
   }
   await deleteSharedRecord(params.token)
   return NextResponse.json({ ok: true })

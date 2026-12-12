@@ -2,9 +2,16 @@ import type { Trip } from './types'
 
 /**
  * Pure helpers shared by the client sync engine and the server API.
- * The cloud copy of a trip never contains stickers, reservation PDFs,
- * or any local-only sharing secrets.
+ * The cloud copy of a trip never contains stickers or any local-only
+ * sharing secrets. Reservation PDFs sync as cloud file references
+ * (fileId/fileName/fileSize); the PDF bytes live in blob storage and
+ * inline fileDataUrl copies never leave the device.
  */
+
+export const MAX_PDF_BYTES = 2_500_000
+const FILE_ID_RE = /^[A-Za-z0-9_-]{16,64}$/
+export const isValidFileId = (value: unknown): value is string =>
+  typeof value === 'string' && FILE_ID_RE.test(value)
 
 const str = (value: unknown, max = 500): string =>
   typeof value === 'string' ? value.slice(0, max) : ''
@@ -88,8 +95,14 @@ export function sanitizeTripForShare(input: unknown): Trip | null {
         : ('Other' as const),
       date: str(reservation.date, 20),
       note: str(reservation.note, 2000),
-      // PDF data URLs stay on the device that uploaded them.
+      // PDF bytes sync via cloud file storage; only the reference syncs
+      // here. Inline fileDataUrl copies never leave the device.
       fileName: str(reservation.fileName, 300) || undefined,
+      fileId: isValidFileId(reservation.fileId) ? reservation.fileId : undefined,
+      fileSize:
+        isValidFileId(reservation.fileId) && num(reservation.fileSize) > 0
+          ? Math.min(MAX_PDF_BYTES, Math.round(num(reservation.fileSize)))
+          : undefined,
       createdAt: str(reservation.createdAt, 60),
     })),
     shopping: arr<Record<string, unknown>>(t.shopping, 500).map((item) => ({
@@ -123,7 +136,9 @@ export function sharedTripFingerprint(trip: Trip): string {
 
 /**
  * Apply a remote (cloud) trip over the local copy, preserving local-only
- * data: stickers, reservation PDFs, and the local sharing fields.
+ * data: stickers and the local sharing fields. A local inline PDF copy is
+ * kept only while the cloud copy has no fileId for that reservation yet
+ * (migration pending); once a fileId exists the cloud file wins.
  */
 export function mergeRemoteTrip(local: Trip, remote: Trip): Trip {
   const localPdfs = new Map(
@@ -134,7 +149,7 @@ export function mergeRemoteTrip(local: Trip, remote: Trip): Trip {
     id: local.id,
     stickers: local.stickers,
     reservations: remote.reservations.map((reservation) =>
-      localPdfs.has(reservation.id)
+      !reservation.fileId && localPdfs.has(reservation.id)
         ? { ...reservation, fileDataUrl: localPdfs.get(reservation.id) }
         : reservation,
     ),
