@@ -186,7 +186,7 @@ export function GlobalStickerOverlay() {
 
     const onOutsidePointerDown = (event: PointerEvent) => {
       const targetEl = event.target as HTMLElement | null
-      if (!targetEl?.closest('.global-sticker, .sticker-drawer, .studio-sidebar')) {
+      if (!targetEl?.closest('.global-sticker, .sticker-drawer, .studio-sidebar, .studio-canvas-tile')) {
         setSelectedStickerId(null)
       }
     }
@@ -205,7 +205,11 @@ export function GlobalStickerOverlay() {
 
   if (!trip) return null
 
-  const stickers = trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === pageKey)
+  // In the studio the placed stickers are shown neatly in the canvas grid,
+  // so the floating overlay must not draw them again on top of the page.
+  const stickers = isStudio
+    ? []
+    : trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === pageKey)
 
   const beginMove = (event: React.PointerEvent, sticker: Sticker) => {
     if (!isEditable) return
