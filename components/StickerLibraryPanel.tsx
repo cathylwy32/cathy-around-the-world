@@ -3,7 +3,7 @@
 import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
-import { placementFromClientPoint, readStickerImage } from '@/lib/sticker-utils'
+import { placementFromClientPoint, readStickerImage, stickerPageKeyMatches } from '@/lib/sticker-utils'
 import { isSharedReadOnly } from '@/lib/shared-trip'
 import { stickerImageSrc } from '@/lib/shared-sync'
 import { PhotoStickerMaker, type MadePhotoSticker } from './PhotoStickerMaker'
@@ -29,7 +29,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
   // lock or delete them.
   const readOnly = isSharedReadOnly(trip)
   const library = trip.stickers.filter((sticker) => sticker.kind === 'library')
-  const placed = trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === targetPage)
+  const placed = trip.stickers.filter((sticker) => sticker.kind !== 'library' && stickerPageKeyMatches(sticker.pageKey, targetPage))
   const unlockedCount = placed.filter((sticker) => !sticker.locked).length
 
   const uploadFiles = async (files: FileList | null) => {

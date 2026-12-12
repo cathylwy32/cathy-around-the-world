@@ -2,24 +2,25 @@
 
 import { Check, ExternalLink, Heart, X } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
-import { getStickerPages, resolveRouteTrip } from '@/lib/sticker-utils'
+import { currentStickerPageKey, getStickerPages, resolveRouteTrip } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 import { StickerLibraryPanel } from './StickerLibraryPanel'
 
 export function StickerDrawer() {
   const pathname = usePathname()
   const router = useRouter()
-  const { trips, settings, stickerEditOpen, setStickerEditOpen, setSelectedStickerId, setStickersLockedForPage } = useTrips()
+  const { trips, settings, stickerEditOpen, setStickerEditOpen, setSelectedStickerId, setStickersLockedForPage, currentTripDay } = useTrips()
 
   if (!stickerEditOpen || pathname.endsWith('/studio')) return null
 
   const trip = resolveRouteTrip(pathname, trips, settings.activeTripId)
   if (!trip) return null
 
-  const pageLabel = getStickerPages(trip.id).find((item) => item.path === pathname)?.label || pathname
+  const targetPage = currentStickerPageKey(pathname, trip, currentTripDay)
+  const pageLabel = getStickerPages(trip.id, trip.dailyItinerary.length).find((item) => item.path === targetPage)?.label || pathname
 
   const finishAndLock = () => {
-    setStickersLockedForPage(trip.id, pathname, true)
+    setStickersLockedForPage(trip.id, targetPage, true)
     setSelectedStickerId(null)
     setStickerEditOpen(false)
   }
@@ -45,7 +46,7 @@ export function StickerDrawer() {
         </button>
       </div>
 
-      <StickerLibraryPanel trip={trip} targetPage={pathname} compact />
+      <StickerLibraryPanel trip={trip} targetPage={targetPage} compact />
 
       <div className="sticker-drawer-footer">
         <button
@@ -53,7 +54,7 @@ export function StickerDrawer() {
           className="button ghost"
           onClick={() => {
             setStickerEditOpen(false)
-            router.push(`/trip/${trip.id}/studio?page=${encodeURIComponent(pathname)}`)
+            router.push(`/trip/${trip.id}/studio?page=${encodeURIComponent(targetPage)}`)
           }}
         >
           <ExternalLink size={14} />完整工作室

@@ -12,22 +12,50 @@ import { SharedTripPanel } from '@/components/SharedTripPanel'
 import { StickerHeartButton } from '@/components/StickerHeartButton'
 import { WeatherSyncCard } from '@/components/WeatherSyncCard'
 import { formatDate, WeatherIcon } from '@/components/WeatherIcon'
+import { tripDayPageKey } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 import { Activity } from '@/lib/types'
 
 export default function TripDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter()
-  const { getTrip, addActivity, updateActivity, deleteActivity, reorderActivities, updateSettings } = useTrips()
+  const { getTrip, addActivity, updateActivity, deleteActivity, reorderActivities, updateSettings, setCurrentTripDay, setSelectedStickerId } = useTrips()
   const trip = getTrip(params.id)
   const [selectedDay, setSelectedDay] = useState(1)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null)
 
   useEffect(() => {
-    setSelectedDay(1)
+    // ?day=2 opens straight on Day 2 (e.g. returning from the sticker
+    // studio); no parameter means Day 1, as before.
+    const dayParam = Number(new URLSearchParams(window.location.search).get('day'))
+    setSelectedDay(Number.isFinite(dayParam) && dayParam >= 1 ? Math.round(dayParam) : 1)
     setEditingActivity(null)
     setModalOpen(false)
   }, [params.id])
+
+  // Tell the sticker overlay/drawer which day is on screen, so each
+  // day shows only its own stickers.
+  useEffect(() => {
+    setCurrentTripDay({ tripId: params.id, day: selectedDay })
+  }, [params.id, selectedDay, setCurrentTripDay])
+
+  // Clamp to a real day once the itinerary is known (bad ?day= value).
+  const itineraryDays = trip?.dailyItinerary.map((item) => item.day).join(',') || ''
+  useEffect(() => {
+    if (!trip || !trip.dailyItinerary.length) return
+    if (!trip.dailyItinerary.some((item) => item.day === selectedDay)) {
+      setSelectedDay(trip.dailyItinerary[0].day)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itineraryDays, selectedDay])
+
+  const selectDay = (day: number) => {
+    setSelectedDay(day)
+    setSelectedStickerId(null)
+    const url = new URL(window.location.href)
+    url.searchParams.set('day', String(day))
+    window.history.replaceState(null, '', url)
+  }
 
   if (!trip) return <div className="page-wrap"><button className="back-link" onClick={() => router.push('/')}><ArrowLeft size={15} />回到我的旅程</button><div className="empty-state"><h3>找不到這趟旅程</h3><p>它可能已經被移除，或是還沒有同步完成。</p></div></div>
   const plan = trip.dailyItinerary.find((item) => item.day === selectedDay) || trip.dailyItinerary[0]
@@ -49,7 +77,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
         <div><span className="eyebrow">DAILY ITINERARY</span><h1>行程規劃</h1><p>把每一天排成你喜歡的節奏，留下剛剛好的空白。</p></div>
         <div className="header-actions">
           <StickerHeartButton inline />
-          <button className="button ghost" onClick={() => router.push(`/trip/${trip.id}/studio`)}><ImagePlus size={15} />貼紙工作室</button>
+          <button className="button ghost" onClick={() => router.push(`/trip/${trip.id}/studio?page=${encodeURIComponent(tripDayPageKey(trip.id, plan.day))}`)}><ImagePlus size={15} />貼紙工作室</button>
           <button className="button ghost" onClick={openShare}><Link2 size={15} />分享</button>
           <div className="day-count"><strong>{trip.dailyItinerary.length}</strong><span>天旅程</span></div>
         </div>
@@ -63,7 +91,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
         <aside className="day-panel">
           <div className="day-panel-title">SELECT A DAY</div>
           {trip.dailyItinerary.map((item) => (
-            <button key={item.day} className={`day-button ${plan.day === item.day ? 'active' : ''}`} onClick={() => setSelectedDay(item.day)}>
+            <button key={item.day} className={`day-button ${plan.day === item.day ? 'active' : ''}`} onClick={() => selectDay(item.day)}>
               <span className="day-number">{String(item.day).padStart(2, '0')}</span>
               <span><b>Day {item.day}</b><small>{formatDate(item.date)}</small></span>
               <span className="day-weather"><WeatherIcon kind={item.weather.kind} size={14} />{item.weather.high}°</span>

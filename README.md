@@ -61,7 +61,11 @@ docker run --rm -p 3000:3000 cathy-around-the-world
   （HKD、USD、CNY、JPY、KRW、TWD、THB、SGD、MYR、VND、PHP、EUR、GBP、AUD、CAD），
   載入自動同步、每 60 秒自動刷新、可手動刷新與一按交換幣別，並顯示匯率、來源與更新時間。
 - **貼紙工作室**（`/trip/[id]/studio` 及各頁心心入口）：上傳貼紙素材、
-  拖放／縮放／旋轉／固定，按旅程與頁面保存。
+  拖放／縮放／旋轉／固定，按旅程與頁面保存。行程規劃貼紙按日子分開
+  （pageKey `/trip/<id>#day-<n>`）：Day 1/2/3 各有自己嘅貼紙，工作室
+  目標頁面下拉分「行程規劃 Day 1、Day 2…」；分日之前貼落嘅舊貼紙
+  （pageKey 無日子）當 Day 1。行程頁日子同步去 URL `?day=<n>`，
+  開連結可直達嗰一日。
 
 ## 資料保存（重要）
 
@@ -77,7 +81,7 @@ docker run --rm -p 3000:3000 cathy-around-the-world
   預約 PDF 與貼紙圖片存於同一 Blob store 的 `shared-files/<token>/`
   （PDF 為 `<fileId>.pdf`、貼紙圖片為 `<fileId>.img`；本機 fallback
   `.data/shared-files/`），旅程資料只同步檔案參照。貼紙（已貼上 +
-  素材庫）會同步位置/大小/旋轉/鎖定狀態，朋友喺同一頁見到同一張貼紙；
+  素材庫）會同步位置/大小/旋轉/鎖定狀態同所屬日子，朋友喺同一日同一頁見到同一張貼紙；
   preset 路徑與細 inline SVG 跟旅程 JSON 同步，相貼紙/自訂大圖自動
   上傳雲端換 `cloudFileId` 參照。任何人持有邀請連結都可以
   加入編輯（唯讀模式除外）並預覽/下載預約 PDF 與貼紙圖片，

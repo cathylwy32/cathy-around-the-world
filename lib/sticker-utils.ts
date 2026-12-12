@@ -62,9 +62,61 @@ export function placementFromClientPoint(options: {
 
 export type StudioPageOption = { label: string; path: string }
 
-export function getStickerPages(tripId: string): StudioPageOption[] {
+/**
+ * Itinerary stickers are per-day: the pageKey carries the day, e.g.
+ * `/trip/<id>#day-2`, so Day 1/2/3 each have their own stickers.
+ * Legacy stickers placed before this have a bare `/trip/<id>` pageKey
+ * and belong to Day 1. Other pages keep their plain pathname pageKey.
+ */
+export function tripDayPageKey(tripId: string, day: number): string {
+  const safeDay = Number.isFinite(day) && day >= 1 ? Math.round(day) : 1
+  return `/trip/${tripId}#day-${safeDay}`
+}
+
+export function parseTripPageKey(pageKey: string | null | undefined): { tripId: string; day: number } | null {
+  if (!pageKey) return null
+  const match = pageKey.match(/^\/trip\/([^/#?]+)(?:#day-(\d+)|\?day=(\d+))?$/)
+  if (!match) return null
+  const day = Number(match[2] ?? match[3] ?? 1)
+  return { tripId: match[1], day: Number.isFinite(day) && day >= 1 ? Math.round(day) : 1 }
+}
+
+/** True when a placed sticker belongs to the target page (legacy = Day 1). */
+export function stickerPageKeyMatches(stickerPageKey: string | undefined, targetPageKey: string): boolean {
+  if (!stickerPageKey) return false
+  if (stickerPageKey === targetPageKey) return true
+  const sticker = parseTripPageKey(stickerPageKey)
+  const target = parseTripPageKey(targetPageKey)
+  return Boolean(sticker && target && sticker.tripId === target.tripId && sticker.day === target.day)
+}
+
+/** Route to open for a sticker pageKey (`#day-2` becomes `?day=2`). */
+export function pageKeyToRoute(pageKey: string): string {
+  const parsed = parseTripPageKey(pageKey)
+  if (parsed && pageKey.includes('#day-')) return `/trip/${parsed.tripId}?day=${parsed.day}`
+  return pageKey
+}
+
+/** Sticker pageKey for the page currently on screen. */
+export function currentStickerPageKey(
+  pathname: string,
+  trip: Trip,
+  currentTripDay: { tripId: string; day: number } | null,
+): string {
+  if (pathname === `/trip/${trip.id}`) {
+    const day = currentTripDay && currentTripDay.tripId === trip.id ? currentTripDay.day : 1
+    return tripDayPageKey(trip.id, day)
+  }
+  return pathname
+}
+
+export function getStickerPages(tripId: string, dayCount = 1): StudioPageOption[] {
+  const days = Math.max(1, Math.round(dayCount) || 1)
   return [
-    { label: '行程規劃', path: `/trip/${tripId}` },
+    ...Array.from({ length: days }, (_, index) => ({
+      label: `行程規劃 Day ${index + 1}`,
+      path: tripDayPageKey(tripId, index + 1),
+    })),
     { label: '首頁（我的旅程）', path: '/' },
     { label: '預算追蹤', path: '/budget' },
     { label: '預約管理', path: '/reservations' },
@@ -74,9 +126,14 @@ export function getStickerPages(tripId: string): StudioPageOption[] {
   ]
 }
 
-export function normalizeStudioTargetPage(pageParam: string | null, tripId: string): string {
-  if (pageParam && !pageParam.endsWith('/studio')) return pageParam
-  return `/trip/${tripId}`
+export function normalizeStudioTargetPage(pageParam: string | null, tripId: string, dayCount?: number): string {
+  if (!pageParam || pageParam.endsWith('/studio')) return tripDayPageKey(tripId, 1)
+  const parsed = parseTripPageKey(pageParam)
+  if (parsed) {
+    const maxDay = dayCount && parsed.tripId === tripId ? Math.max(1, Math.round(dayCount)) : parsed.day
+    return tripDayPageKey(parsed.tripId, Math.min(parsed.day, maxDay))
+  }
+  return pageParam
 }
 
 export function resolveRouteTrip(pathname: string, trips: Trip[], activeTripId: string): Trip | undefined {

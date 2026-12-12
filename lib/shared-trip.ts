@@ -68,6 +68,24 @@ const clamp = (value: number, min: number, max: number) =>
  * stays under the size cap); large inline images are stripped and must
  * travel as cloudFileId references instead.
  */
+/**
+ * Sticker pageKeys are pathnames, with itinerary days as
+ * `/trip/<id>#day-<n>`. Legacy bare `/trip/<id>` keys (placed before
+ * per-day stickers) normalize to Day 1 so friends see them there and
+ * only there. Anything that is not a plain internal path is dropped.
+ */
+const PAGE_KEY_RE = /^\/[A-Za-z0-9\-._~/%#?=&]*$/
+function sanitizePageKey(raw: string): string | undefined {
+  if (!raw || raw.startsWith('//') || raw.includes('\\') || !PAGE_KEY_RE.test(raw)) return undefined
+  const tripMatch = raw.match(/^\/trip\/([^/#?]+)(?:#day-(\d+))?$/)
+  if (tripMatch) {
+    const day = Number(tripMatch[2] ?? 1)
+    const safeDay = Number.isFinite(day) && day >= 1 ? Math.min(90, Math.round(day)) : 1
+    return `/trip/${tripMatch[1]}#day-${safeDay}`
+  }
+  return raw
+}
+
 function sanitizeStickers(input: unknown): Trip['stickers'] {
   let inlineBudget = MAX_INLINE_STICKER_TOTAL
   return arr<Record<string, unknown>>(input, MAX_SHARED_STICKERS)
@@ -105,7 +123,7 @@ function sanitizeStickers(input: unknown): Trip['stickers'] {
             ? clamp(sticker.xRatio, 0, 1)
             : undefined,
         kind: sticker.kind === 'library' ? ('library' as const) : ('placed' as const),
-        pageKey: pageKey.startsWith('/') ? pageKey : undefined,
+        pageKey: sanitizePageKey(pageKey),
         locked: Boolean(sticker.locked),
         cloudFileId: isValidFileId(sticker.cloudFileId) ? sticker.cloudFileId : undefined,
       }

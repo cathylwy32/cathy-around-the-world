@@ -5,6 +5,7 @@ import { initialTrips } from './data'
 import { defaultSettings } from './settings'
 import { MAX_INLINE_STICKER_SRC, isNameInRemovedList, mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
 import { SharedSyncError, dataUrlToBlob, deleteSharedFile, fetchSharedTrip, getDisplayName, pushSharedTrip, uploadSharedPdf, uploadSharedStickerImage, type SharedRecordResponse } from './shared-sync'
+import { stickerPageKeyMatches, tripDayPageKey } from './sticker-utils'
 import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker, Trip, TripMember, UserSettings } from './types'
 
 const STORAGE_KEY = 'japantrip-trips-v1'
@@ -35,7 +36,7 @@ const withDefaults = (trip: Partial<Trip> & Pick<Trip, 'id' | 'title' | 'startDa
     // data, migrated once by the overlay where the page width is known.
     coordinateSpace: sticker.coordinateSpace === 'document' && typeof sticker.xRatio === 'number' ? ('document' as const) : ('viewport' as const),
     kind: sticker.kind || 'placed',
-    pageKey: sticker.pageKey || `/trip/${trip.id}`,
+    pageKey: sticker.pageKey || tripDayPageKey(trip.id, 1),
     locked: Boolean(sticker.locked),
   })),
   reservations: Array.isArray(trip.reservations) ? trip.reservations : [],
@@ -53,6 +54,7 @@ type TripContextValue = {
   stickerEditOpen: boolean; setStickerEditOpen: (open: boolean) => void
   selectedStickerId: string | null; setSelectedStickerId: (id: string | null) => void
   studioTargetPage: string | null; setStudioTargetPage: (page: string | null) => void
+  currentTripDay: { tripId: string; day: number } | null; setCurrentTripDay: (value: { tripId: string; day: number } | null) => void
   storageWarning: string | null
   sharedStatus: Record<string, { state: 'synced' | 'syncing' | 'error' | 'readonly'; message: string }>
   sharedNotice: string | null
@@ -76,6 +78,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const [stickerEditOpen, setStickerEditOpen] = useState(false)
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [studioTargetPage, setStudioTargetPage] = useState<string | null>(null)
+  const [currentTripDay, setCurrentTripDay] = useState<{ tripId: string; day: number } | null>(null)
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
   useEffect(() => {
     try { const savedTrips = window.localStorage.getItem(STORAGE_KEY); if (savedTrips) { const parsed = JSON.parse(savedTrips); if (Array.isArray(parsed)) setTrips(parsed.filter((trip) => trip && typeof trip === 'object' && trip.id && trip.title).map(withDefaults)) } const savedSettings = window.localStorage.getItem(SETTINGS_KEY); if (savedSettings) setSettings({ ...defaultSettings, ...JSON.parse(savedSettings) }) } catch { /* keep defaults */ }
@@ -392,7 +395,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
     const editNested = (tripId: string, fn: (trip: Trip) => Trip) => setTrips((current) => current.map((trip) => trip.id === tripId ? fn(trip) : trip))
     return {
       trips, settings, updateSettings: (patch) => setSettings((current) => ({ ...current, ...patch })), resetSettings: () => setSettings(defaultSettings), updateTrip, getTrip: (id) => trips.find((trip) => trip.id === id),
-      stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, storageWarning, sharedStatus, sharedNotice,
+      stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, currentTripDay, setCurrentTripDay, storageWarning, sharedStatus, sharedNotice,
       importSharedTrip: (record, role) => {
         const existing = trips.find((trip) => trip.sharedToken === record.token)
         if (existing) {
@@ -445,7 +448,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
           void deleteSharedFile(trip, target.cloudFileId)
         }
       },
-      setStickersLockedForPage: (tripId, pageKey, locked) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.map((item) => item.kind !== 'library' && item.pageKey === pageKey ? { ...item, locked } : item) })),
+      setStickersLockedForPage: (tripId, pageKey, locked) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.map((item) => item.kind !== 'library' && stickerPageKeyMatches(item.pageKey, pageKey) ? { ...item, locked } : item) })),
       addReservation: (tripId, reservation) => editNested(tripId, (trip) => ({ ...trip, reservations: [...trip.reservations, { ...reservation, id: makeUniqueId('reservation'), createdAt: new Date().toISOString() }] })),
       updateReservation: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, reservations: trip.reservations.map((item) => item.id === id ? { ...item, ...patch } : item) })),
       deleteReservation: (tripId, id) => editNested(tripId, (trip) => ({ ...trip, reservations: trip.reservations.filter((item) => item.id !== id) })),
@@ -456,7 +459,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
       updateMember: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, members: trip.members.map((member) => member.id === id ? { ...member, ...patch } : member) })),
       removeMember: (tripId, id) => editNested(tripId, (trip) => ({ ...trip, members: trip.members.filter((member) => member.id !== id) })),
     }
-  }, [trips, settings, stickerEditOpen, selectedStickerId, studioTargetPage, storageWarning, sharedStatus, sharedNotice])
+  }, [trips, settings, stickerEditOpen, selectedStickerId, studioTargetPage, currentTripDay, storageWarning, sharedStatus, sharedNotice])
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>
 }
 export function useTrips() { const context = useContext(TripContext); if (!context) throw new Error('useTrips must be used inside TripProvider'); return context }

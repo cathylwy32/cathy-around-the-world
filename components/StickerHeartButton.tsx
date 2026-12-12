@@ -2,7 +2,7 @@
 
 import { Heart } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
-import { normalizeStudioTargetPage, resolveRouteTrip } from '@/lib/sticker-utils'
+import { normalizeStudioTargetPage, pageKeyToRoute, resolveRouteTrip } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 
 export function StickerHeartButton({ inline = false }: { inline?: boolean }) {
@@ -18,7 +18,7 @@ export function StickerHeartButton({ inline = false }: { inline?: boolean }) {
   const handleClick = () => {
     if (isStudio) {
       const urlPage = new URLSearchParams(window.location.search).get('page')
-      router.push(studioTargetPage || normalizeStudioTargetPage(urlPage, trip.id))
+      router.push(pageKeyToRoute(studioTargetPage || normalizeStudioTargetPage(urlPage, trip.id, trip.dailyItinerary.length)))
       return
     }
     if (stickerEditOpen) setSelectedStickerId(null)

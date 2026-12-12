@@ -6,24 +6,44 @@ import { useRouter } from 'next/navigation'
 import { StickerLibraryPanel } from '@/components/StickerLibraryPanel'
 import { isSharedReadOnly } from '@/lib/shared-trip'
 import { stickerImageSrc } from '@/lib/shared-sync'
-import { getStickerPages, normalizeStudioTargetPage } from '@/lib/sticker-utils'
+import { getStickerPages, normalizeStudioTargetPage, pageKeyToRoute, parseTripPageKey, stickerPageKeyMatches, tripDayPageKey } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 
 export default function StudioPage({ params }: { params: { id: string } }) {
   const router = useRouter()
-  const { getTrip, setStudioTargetPage, setStickerEditOpen, setStickersLockedForPage, setSelectedStickerId, selectedStickerId, updateSticker, deleteSticker } = useTrips()
+  const { getTrip, setStudioTargetPage, setStickerEditOpen, setStickersLockedForPage, setSelectedStickerId, selectedStickerId, updateSticker, deleteSticker, currentTripDay } = useTrips()
   const trip = getTrip(params.id)
-  const [targetPage, setTargetPage] = useState(`/trip/${params.id}`)
+  const [targetPage, setTargetPage] = useState(tripDayPageKey(params.id, 1))
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('page')
-    const initialPage = normalizeStudioTargetPage(param, params.id)
+    // No explicit page: default to the day last viewed on the trip page
+    // (e.g. opening the studio from the sidebar while on Day 2).
+    const initialPage = param
+      ? normalizeStudioTargetPage(param, params.id)
+      : currentTripDay && currentTripDay.tripId === params.id
+        ? tripDayPageKey(params.id, currentTripDay.day)
+        : tripDayPageKey(params.id, 1)
     setTargetPage(initialPage)
     setStudioTargetPage(initialPage)
     return () => {
       setStudioTargetPage(null)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id, setStudioTargetPage])
+
+  // Clamp the target day to the trip's real day count once known.
+  const dayCount = trip?.dailyItinerary.length || 0
+  useEffect(() => {
+    if (!dayCount) return
+    const parsed = parseTripPageKey(targetPage)
+    if (parsed && parsed.tripId === params.id && parsed.day > dayCount) {
+      const clamped = tripDayPageKey(params.id, dayCount)
+      setTargetPage(clamped)
+      setStudioTargetPage(clamped)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayCount, params.id, targetPage])
 
   if (!trip) {
     return (
@@ -34,9 +54,9 @@ export default function StudioPage({ params }: { params: { id: string } }) {
   }
 
   const readOnly = isSharedReadOnly(trip)
-  const pageOptions = getStickerPages(trip.id)
+  const pageOptions = getStickerPages(trip.id, trip.dailyItinerary.length)
   const currentOptionExists = pageOptions.some((item) => item.path === targetPage)
-  const placed = trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === targetPage)
+  const placed = trip.stickers.filter((sticker) => sticker.kind !== 'library' && stickerPageKeyMatches(sticker.pageKey, targetPage))
 
   const handlePageChange = (nextPage: string) => {
     setTargetPage(nextPage)
@@ -47,19 +67,19 @@ export default function StudioPage({ params }: { params: { id: string } }) {
   const lockAndReturn = () => {
     if (!readOnly) setStickersLockedForPage(trip.id, targetPage, true)
     setSelectedStickerId(null)
-    router.push(targetPage)
+    router.push(pageKeyToRoute(targetPage))
   }
 
   const openLivePageEditor = () => {
     setSelectedStickerId(null)
     setStickerEditOpen(true)
-    router.push(targetPage)
+    router.push(pageKeyToRoute(targetPage))
   }
 
   return (
     <div className="page-wrap">
       <div className="detail-top">
-        <button type="button" className="back-link" onClick={() => router.push(targetPage)}>
+        <button type="button" className="back-link" onClick={() => router.push(pageKeyToRoute(targetPage))}>
           <ArrowLeft size={15} />回到目前頁面
         </button>
       </div>
@@ -157,7 +177,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
           <div className="panel-heading">
             <div>
               <h2>貼紙素材庫</h2>
-              <p>管理素材並放置到「{pageOptions.find((item) => item.path === targetPage)?.label || targetPage}」</p>
+              <p>管理素材並放置到「{pageOptions.find((item) => item.path === targetPage)?.label || '目前頁面'}」</p>
             </div>
           </div>
           <StickerLibraryPanel trip={trip} targetPage={targetPage} />

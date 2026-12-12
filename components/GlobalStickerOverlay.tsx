@@ -3,7 +3,7 @@
 import { Lock, RotateCcw, RotateCw, Trash2, Unlock, ZoomIn } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { clampStickerRatio, isLegacySticker, migrateSticker, normalizeStudioTargetPage, placementFromClientPoint, resolveRouteTrip } from '@/lib/sticker-utils'
+import { clampStickerRatio, currentStickerPageKey, isLegacySticker, migrateSticker, normalizeStudioTargetPage, placementFromClientPoint, resolveRouteTrip, stickerPageKeyMatches } from '@/lib/sticker-utils'
 import { isSharedReadOnly } from '@/lib/shared-trip'
 import { stickerImageSrc } from '@/lib/shared-sync'
 import { useTrips } from '@/lib/store'
@@ -34,6 +34,7 @@ export function GlobalStickerOverlay() {
     selectedStickerId,
     setSelectedStickerId,
     studioTargetPage,
+    currentTripDay,
     updateTrip,
     addSticker,
     updateSticker,
@@ -51,7 +52,7 @@ export function GlobalStickerOverlay() {
   // resize, lock or delete them.
   const readOnly = trip ? isSharedReadOnly(trip) : false
   const isEditable = (isStudio || stickerEditOpen) && !readOnly
-  const pageKey = trip ? (isStudio ? studioTargetPage || normalizeStudioTargetPage(urlPage, trip.id) : pathname) : pathname
+  const pageKey = trip ? (isStudio ? studioTargetPage || normalizeStudioTargetPage(urlPage, trip.id, trip.dailyItinerary.length) : currentStickerPageKey(pathname, trip, currentTripDay)) : pathname
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('page')
@@ -81,7 +82,7 @@ export function GlobalStickerOverlay() {
       const main = document.querySelector('.main-content')
       const mainBottom = main ? main.getBoundingClientRect().bottom + window.scrollY : 0
       const stickerBottom = trip
-        ? Math.max(0, ...trip.stickers.filter((item) => item.kind !== 'library').map((item) => item.y + item.height + 48))
+        ? Math.max(0, ...trip.stickers.filter((item) => item.kind !== 'library' && stickerPageKeyMatches(item.pageKey, pageKey)).map((item) => item.y + item.height + 48))
         : 0
       setDocHeight(Math.max(window.innerHeight, Math.ceil(mainBottom), stickerBottom))
     }
@@ -94,7 +95,7 @@ export function GlobalStickerOverlay() {
       observer?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [pathname, trip])
+  }, [pathname, trip, pageKey])
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -214,7 +215,7 @@ export function GlobalStickerOverlay() {
   // so the floating overlay must not draw them again on top of the page.
   const stickers = isStudio
     ? []
-    : trip.stickers.filter((sticker) => sticker.kind !== 'library' && sticker.pageKey === pageKey)
+    : trip.stickers.filter((sticker) => sticker.kind !== 'library' && stickerPageKeyMatches(sticker.pageKey, pageKey))
 
   const beginMove = (event: React.PointerEvent, sticker: Sticker) => {
     if (!isEditable) return
