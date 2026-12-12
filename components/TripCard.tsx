@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowUpRight, CalendarDays, Clock3, MapPin, MoreHorizontal } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Clock3, MapPin, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Trip } from '@/lib/types'
 import { formatRange } from './WeatherIcon'
@@ -24,10 +24,10 @@ export function TripCard({ trip, onDelete }: { trip: Trip; onDelete: (id: string
   const countdown = daysUntil(trip.startDate)
   const progress = tripProgress(trip)
   return <article className="trip-card" onClick={() => router.push(`/trip/${trip.id}`)}>
-    <div className="trip-cover" style={{ backgroundImage: `url(${trip.coverImage})` }}>
+    <div className="trip-cover" style={trip.coverImage ? { backgroundImage: `url("${trip.coverImage.replace(/"/g, '%22')}")` } : undefined}>
       <div className="cover-overlay" />
-      <div className="trip-cover-top"><span className="status-pill light"><span className="status-dot" />{countdown > 0 ? '即將出發' : '行程示範'}</span><button className="more-button" onClick={(event) => { event.stopPropagation(); onDelete(trip.id) }} aria-label="刪除旅程"><MoreHorizontal size={18} /></button></div>
-      <div className="cover-caption"><span><MapPin size={13} /> Tokyo · Japan</span><h3>{trip.title}</h3></div>
+      <div className="trip-cover-top"><span className="status-pill light"><span className="status-dot" />{countdown > 0 ? '即將出發' : '行程示範'}</span><button className="more-button" onClick={(event) => { event.stopPropagation(); onDelete(trip.id) }} aria-label="刪除旅程"><Trash2 size={16} /></button></div>
+      <div className="cover-caption"><span><MapPin size={13} /> {formatRange(trip.startDate, trip.endDate)}</span><h3>{trip.title}</h3></div>
     </div>
     <div className="trip-card-body">
       <div className="trip-meta-row"><span><CalendarDays size={15} />{formatRange(trip.startDate, trip.endDate)}</span><span><Clock3 size={15} />{trip.dailyItinerary.length} 天</span></div>

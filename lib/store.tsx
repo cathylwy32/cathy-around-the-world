@@ -8,13 +8,33 @@ import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker,
 const STORAGE_KEY = 'japantrip-trips-v1'
 const SETTINGS_KEY = 'japantrip-settings-v1'
 
+const formatLocalDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
 const makeDays = (startDate: string, endDate: string): DailyPlan[] => {
   const start = new Date(`${startDate}T12:00:00`), end = new Date(`${endDate}T12:00:00`), days: DailyPlan[] = []
-  for (let cursor = new Date(start), day = 1; cursor <= end; cursor.setDate(cursor.getDate() + 1), day += 1) days.push({ day, date: cursor.toISOString().slice(0, 10), weather: { kind: 'cloudy', label: '多雲', low: 12, high: 19, location: '日本' }, activities: [] })
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return days
+  for (let cursor = new Date(start), day = 1; cursor <= end; cursor.setDate(cursor.getDate() + 1), day += 1) days.push({ day, date: formatLocalDate(cursor), weather: { kind: 'cloudy', label: '多雲', low: 12, high: 19, location: '' }, activities: [] })
   return days
 }
 
-const withDefaults = (trip: Partial<Trip> & Pick<Trip, 'id' | 'title' | 'startDate' | 'endDate' | 'status' | 'coverImage' | 'dailyItinerary' | 'budget' | 'checklist'>): Trip => ({ ...trip, dailyItinerary: trip.dailyItinerary?.length ? trip.dailyItinerary : makeDays(trip.startDate, trip.endDate), budget: trip.budget || { total: 200000 }, checklist: trip.checklist || [], stickers: (trip.stickers || []).map((sticker) => ({ ...sticker, coordinateSpace: 'viewport' as const, kind: sticker.kind || 'placed', pageKey: sticker.pageKey || `/trip/${trip.id}`, locked: Boolean(sticker.locked) })), reservations: trip.reservations || [], shopping: trip.shopping || [], members: trip.members || [{ id: 'owner', name: '我', email: 'local@example.com', role: 'planner', status: 'owner' }], shareEnabled: trip.shareEnabled || false, shareToken: trip.shareToken || `share-${trip.id}`, countdown: trip.countdown || null })
+const withDefaults = (trip: Partial<Trip> & Pick<Trip, 'id' | 'title' | 'startDate' | 'endDate' | 'status' | 'coverImage' | 'dailyItinerary' | 'budget' | 'checklist'>): Trip => ({
+  ...trip,
+  dailyItinerary: (trip.dailyItinerary?.length ? trip.dailyItinerary : makeDays(trip.startDate, trip.endDate)).map((plan, index) => ({
+    day: plan.day || index + 1,
+    date: plan.date || trip.startDate,
+    weather: plan.weather || { kind: 'cloudy' as const, label: '多雲', low: 12, high: 19, location: '' },
+    activities: Array.isArray(plan.activities) ? plan.activities : [],
+  })),
+  budget: { total: typeof trip.budget?.total === 'number' && Number.isFinite(trip.budget.total) ? trip.budget.total : 200000 },
+  checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
+  stickers: (Array.isArray(trip.stickers) ? trip.stickers : []).map((sticker) => ({ ...sticker, coordinateSpace: 'viewport' as const, kind: sticker.kind || 'placed', pageKey: sticker.pageKey || `/trip/${trip.id}`, locked: Boolean(sticker.locked) })),
+  reservations: Array.isArray(trip.reservations) ? trip.reservations : [],
+  shopping: Array.isArray(trip.shopping) ? trip.shopping : [],
+  members: Array.isArray(trip.members) && trip.members.length ? trip.members : [{ id: 'owner', name: '我', email: 'local@example.com', role: 'planner' as const, status: 'owner' as const }],
+  shareEnabled: Boolean(trip.shareEnabled),
+  shareToken: trip.shareToken || `share-${trip.id}`,
+  countdown: trip.countdown || null,
+})
 
 const makeUniqueId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
@@ -26,7 +46,7 @@ type TripContextValue = {
   storageWarning: string | null
   addTrip: (input: Pick<Trip, 'title' | 'startDate' | 'endDate' | 'coverImage'>) => Trip; updateTrip: (id: string, patch: Partial<Trip>) => void; deleteTrip: (id: string) => void; getTrip: (id: string) => Trip | undefined
   addActivity: (tripId: string, day: number, activity: Omit<Activity, 'id'>) => void; updateActivity: (tripId: string, day: number, activityId: string, patch: Partial<Activity>) => void; deleteActivity: (tripId: string, day: number, activityId: string) => void; reorderActivities: (tripId: string, day: number, sourceIndex: number, destinationIndex: number) => void
-  toggleChecklist: (tripId: string, itemId: string) => void; addChecklist: (tripId: string, item: string) => void
+  toggleChecklist: (tripId: string, itemId: string) => void; addChecklist: (tripId: string, item: string) => void; deleteChecklist: (tripId: string, itemId: string) => void
   addSticker: (tripId: string, sticker: Omit<Sticker, 'id'>) => string; updateSticker: (tripId: string, stickerId: string, patch: Partial<Sticker>) => void; deleteSticker: (tripId: string, stickerId: string) => void; setStickersLockedForPage: (tripId: string, pageKey: string, locked: boolean) => void
   addReservation: (tripId: string, reservation: Omit<Reservation, 'id' | 'createdAt'>) => void; updateReservation: (tripId: string, id: string, patch: Partial<Reservation>) => void; deleteReservation: (tripId: string, id: string) => void
   addShopping: (tripId: string, item: Omit<ShoppingItem, 'id'>) => void; updateShopping: (tripId: string, id: string, patch: Partial<ShoppingItem>) => void; deleteShopping: (tripId: string, id: string) => void
@@ -45,7 +65,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const [studioTargetPage, setStudioTargetPage] = useState<string | null>(null)
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
   useEffect(() => {
-    try { const savedTrips = window.localStorage.getItem(STORAGE_KEY); if (savedTrips) setTrips(JSON.parse(savedTrips).map(withDefaults)); const savedSettings = window.localStorage.getItem(SETTINGS_KEY); if (savedSettings) setSettings({ ...defaultSettings, ...JSON.parse(savedSettings) }) } catch { /* keep defaults */ }
+    try { const savedTrips = window.localStorage.getItem(STORAGE_KEY); if (savedTrips) { const parsed = JSON.parse(savedTrips); if (Array.isArray(parsed)) setTrips(parsed.filter((trip) => trip && typeof trip === 'object' && trip.id && trip.title).map(withDefaults)) } const savedSettings = window.localStorage.getItem(SETTINGS_KEY); if (savedSettings) setSettings({ ...defaultSettings, ...JSON.parse(savedSettings) }) } catch { /* keep defaults */ }
     setHydrated(true)
   }, [])
   useEffect(() => {
@@ -65,14 +85,15 @@ export function TripProvider({ children }: { children: ReactNode }) {
     return {
       trips, settings, updateSettings: (patch) => setSettings((current) => ({ ...current, ...patch })), resetSettings: () => setSettings(defaultSettings), updateTrip, getTrip: (id) => trips.find((trip) => trip.id === id),
       stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, storageWarning,
-      addTrip: (input) => { const newTrip = withDefaults({ id: `trip-${Date.now()}`, ...input, status: 'planning', budget: { total: 200000 }, dailyItinerary: makeDays(input.startDate, input.endDate), checklist: [], countdown: null }); setTrips((current) => [newTrip, ...current]); return newTrip },
+      addTrip: (input) => { const newTrip = withDefaults({ id: makeUniqueId('trip'), ...input, status: 'planning', budget: { total: 200000 }, dailyItinerary: makeDays(input.startDate, input.endDate), checklist: [], countdown: null, shareToken: makeUniqueId('share') }); setTrips((current) => [newTrip, ...current]); return newTrip },
       deleteTrip: (id) => setTrips((current) => current.filter((trip) => trip.id !== id)),
       addActivity: (tripId, day, activity) => editNested(tripId, (trip) => ({ ...trip, dailyItinerary: trip.dailyItinerary.map((plan) => plan.day !== day ? plan : { ...plan, activities: [...plan.activities, { ...activity, id: makeUniqueId('activity') }].sort((a, b) => a.time.localeCompare(b.time)) }) })),
-      updateActivity: (tripId, day, activityId, patch) => editNested(tripId, (trip) => ({ ...trip, dailyItinerary: trip.dailyItinerary.map((plan) => plan.day !== day ? plan : { ...plan, activities: plan.activities.map((activity) => activity.id === activityId ? { ...activity, ...patch } : activity) }) })),
+      updateActivity: (tripId, day, activityId, patch) => editNested(tripId, (trip) => ({ ...trip, dailyItinerary: trip.dailyItinerary.map((plan) => plan.day !== day ? plan : { ...plan, activities: plan.activities.map((activity) => activity.id === activityId ? { ...activity, ...patch } : activity).sort((a, b) => a.time.localeCompare(b.time)) }) })),
       deleteActivity: (tripId, day, activityId) => editNested(tripId, (trip) => ({ ...trip, dailyItinerary: trip.dailyItinerary.map((plan) => plan.day !== day ? plan : { ...plan, activities: plan.activities.filter((activity) => activity.id !== activityId) }) })),
       reorderActivities: (tripId, day, sourceIndex, destinationIndex) => editNested(tripId, (trip) => ({ ...trip, dailyItinerary: trip.dailyItinerary.map((plan) => { if (plan.day !== day) return plan; const activities = [...plan.activities]; const [removed] = activities.splice(sourceIndex, 1); activities.splice(destinationIndex, 0, removed); return { ...plan, activities } }) })),
       toggleChecklist: (tripId, itemId) => editNested(tripId, (trip) => ({ ...trip, checklist: trip.checklist.map((item) => item.id === itemId ? { ...item, completed: !item.completed } : item) })),
       addChecklist: (tripId, item) => editNested(tripId, (trip) => ({ ...trip, checklist: [...trip.checklist, { id: makeUniqueId('check'), item, completed: false } as ChecklistItem] })),
+      deleteChecklist: (tripId, itemId) => editNested(tripId, (trip) => ({ ...trip, checklist: trip.checklist.filter((item) => item.id !== itemId) })),
       addSticker: (tripId, sticker) => { const id = makeUniqueId('sticker'); editNested(tripId, (trip) => ({ ...trip, stickers: [...trip.stickers, { ...sticker, id }] })); return id },
       updateSticker: (tripId, stickerId, patch) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.map((item) => item.id === stickerId ? { ...item, ...patch } : item) })),
       deleteSticker: (tripId, stickerId) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.filter((item) => item.id !== stickerId) })),

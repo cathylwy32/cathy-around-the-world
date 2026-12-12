@@ -20,3 +20,19 @@
 ## 測試
 
 已通過 `pnpm exec tsc --noEmit`、`pnpm run build`、主要路由 HTTP 200 檢查，以及 Desktop／iPhone 預覽確認心心入口與貼紙工作室版面。
+
+## 2026-12-12 完成項目
+
+- [x] 實時外匯換算：`app/api/fx/route.ts` server-side proxy（ExchangeRate-API `open.er-api.com`，免 key，15 種幣別齊全；Frankfurter 缺 TWD/VND 故不用），參數驗證、5 分鐘 cache、上游失敗回 502。工具頁載入自動同步、每 60 秒自動刷新、手動刷新、15 種幣別切換與一按交換、顯示 1 X = Y 匯率／來源／更新時間；刷新失敗保留上次匯率並提示。
+- [x] 交通 Google Maps 路線連結：`lib/map-utils.ts` 產生 Maps URLs（encodeURIComponent、起點/終點拆解「A → B」、單一地點用同日上一活動做起點、travelmode 推斷 transit/walking/driving/bicycling）；行程頁與分享檢視頁共用 `components/ActivityCard.tsx`，所有交通活動均有新分頁連結。分享檢視頁補上完整行程列表。
+- [x] 目的地天氣同步：`app/api/weather/route.ts` 經 Open-Meteo geocoding + forecast，按國家選官方氣象模型（JP JMA、KR KMA、CN CMA、GB Met Office、FR Météo-France、DE DWD ICON、CA GEM、AU BOM、US NOAA GFS、NL KNMI、DK DMI），無專屬模型或模型暫無數據（如實測 KMA/BOM 回傳 null）時 fallback `best_match` 並誠實標示。行程頁顯示目前天氣 + 7 日預報（溫度、降雨機會/降雨量、狀況）、模型/來源/同步時間、手動重新同步；自訂城市按旅程保存於 localStorage，找不到城市有清楚提示。
+- [x] 補齊預約／購物／分享／成員／toggle／表單等之前完全缺失的 CSS，及新功能（匯率、天氣、Maps 連結、分享行程）樣式與手機版版面。
+- [x] 修正：預算與工具頁跟隨所選旅程（之前固定顯示第一趟）；總預算可編輯；檢查清單刪除掣之前無作用；倒數編輯掣之前會誤刪倒數；無旅程時側欄連結去 404；分享頁複製相對路徑而非完整 URL、Email/重複成員驗證；預約 PDF 大小上限與錯誤提示、可移除 PDF；切換旅程時編輯表單殘留；新增旅程日期驗證；活動編輯後按時間重排；旅程卡寫死「Tokyo · Japan」；localStorage 損壞資料防護與儲存空間警告全站顯示。
+- [x] 新增 `README.md`、`.gitignore`、`.dockerignore`；`package.json` 改名、加 `typecheck` script 與 `packageManager`。
+
+## 尚待 Cathy 決定／未做
+
+- [ ] 是否 commit 並 push 上 GitHub（目前只留在本機 working tree）。
+- [ ] 是否部署上線（例如 Vercel / Docker 主機）；部署後分享連結才可給其他裝置開啟。
+- [ ] 跨裝置同步、登入、真正寄出邀請電郵、按角色限制權限：需要後端資料庫與權限檢查，目前仍是 localStorage 本機模式，介面內已標示。
+- [ ] 每日行程側欄的天氣圖示/溫度仍是建立旅程時的示意值；真實天氣以行程頁上方「目的地天氣同步」為準。

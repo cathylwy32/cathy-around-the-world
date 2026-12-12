@@ -1,0 +1,94 @@
+# Cathy 漫遊世界
+
+Cathy 的個人旅行規劃 web app：旅程與每日行程、預算、預約（連 PDF）、購物清單、
+分享與旅伴名單、貼紙工作室、實時匯率換算，以及目的地天氣同步。
+介面為繁體中文，資料主要保存在瀏覽器 `localStorage`。
+
+## 快速開始
+
+需要 Node.js 18.18+（建議 20+）同 pnpm 9。
+
+```bash
+corepack enable        # 如未啟用 pnpm
+pnpm install --frozen-lockfile
+pnpm dev               # http://localhost:3000
+```
+
+沒有 pnpm 的環境亦可用：
+
+```bash
+npx -y pnpm@9 install --frozen-lockfile
+npx -y pnpm@9 dev
+```
+
+## 常用指令
+
+```bash
+pnpm dev          # 開發伺服器（port 3000）
+pnpm typecheck    # tsc --noEmit
+pnpm build        # production build
+pnpm start        # 以 production 模式啟動（需先 build）
+```
+
+Docker：
+
+```bash
+docker build -t cathy-around-the-world .
+docker run --rm -p 3000:3000 cathy-around-the-world
+```
+
+## 功能
+
+- **我的旅程**：新增／刪除旅程、可編輯首頁句子、旅行倒數。
+- **行程規劃**（`/trip/[id]`）：每日時間線、活動新增／編輯／刪除／拖曳排序、
+  當日預約提示；「交通」活動附 Google Maps 路線連結（自動推斷起點與交通方式）。
+- **目的地天氣同步**（行程頁）：輸入城市即可同步目前天氣與未來 7 日預報；
+  按目的地國家自動選用當地官方氣象模型（例如日本 JMA、韓國 KMA、英國 Met Office），
+  沒有專屬模型或模型暫無數據時改用 Open-Meteo 綜合模型並清楚標示。自訂城市按旅程保存。
+- **預算追蹤**（`/budget`）：按活動類型統計預計花費，可編輯總預算，跟隨目前所選旅程。
+- **預約管理**（`/reservations`）：類型／日期／備註／PDF（上限約 2.5 MB），
+  支援排序、PDF 下載與內嵌預覽。
+- **購物清單**（`/shopping`）：商品名稱與數量，待購／已購切換。
+- **分享與角色**（`/share`、`/share/[token]`）：開啟／停止分享、複製完整分享連結、
+  旅伴名單與角色；分享檢視頁顯示完整行程，交通活動同樣附 Google Maps 路線連結。
+- **旅行工具**（`/toolbox`）：出發前檢查清單；**實時匯率換算**支援 15 種幣別
+  （HKD、USD、CNY、JPY、KRW、TWD、THB、SGD、MYR、VND、PHP、EUR、GBP、AUD、CAD），
+  載入自動同步、每 60 秒自動刷新、可手動刷新與一按交換幣別，並顯示匯率、來源與更新時間。
+- **貼紙工作室**（`/trip/[id]/studio` 及各頁心心入口）：上傳貼紙素材、
+  拖放／縮放／旋轉／固定，按旅程與頁面保存。
+
+## 資料保存（重要）
+
+- 旅程、行程、預算、預約（含 PDF data URL）、購物、貼紙、成員與分享設定
+  保存在瀏覽器 `localStorage` 的 `japantrip-trips-v1`；設定在 `japantrip-settings-v1`；
+  首頁句子在 `cathy-world-note-v1` / `cathy-world-subnote-v1`；
+  天氣自訂城市按旅程保存在 `cathy-world-weather-city-<tripId>`；
+  匯率幣別選擇在 `cathy-world-fx-selection-v1`。
+- 因此資料**只存在該瀏覽器／裝置**：清除瀏覽器資料會遺失，分享連結亦只能在
+  已保存該旅程的瀏覽器開啟。要跨裝置同步、真正寄出邀請電郵或按角色限制權限，
+  需要接上登入、資料庫與伺服器權限檢查（目前未做，介面內亦有標示）。
+- 貼紙圖片與預約 PDF 會佔用 `localStorage` 空間（一般約 5 MB）；空間不足時 app 會顯示警告。
+
+## 外部資料來源
+
+- 匯率：`GET /api/fx?from=JPY&to=HKD`，server-side proxy 至
+  [ExchangeRate-API](https://www.exchangerate-api.com/docs/free) 免 key 公開端點
+  （`open.er-api.com`），15 種幣別齊全；伺服器 cache 5 分鐘。
+- 天氣：`GET /api/weather?city=東京`（或 `?lat=&lon=&countryCode=`），
+  經 [Open-Meteo](https://open-meteo.com/) geocoding + forecast API；
+  官方模型經 Open-Meteo 的 `models` 參數選用（JMA / KMA / CMA / Met Office /
+  Météo-France / DWD ICON / GEM / BOM / NOAA GFS / KNMI / DMI），
+  其餘國家用 `best_match` 並在回應與介面標示；伺服器 cache 15 分鐘，
+  `&refresh=1` 可強制重新同步。
+- Google Maps 路線連結使用官方 Maps URLs 格式
+  （`https://www.google.com/maps/dir/?api=1&origin=…&destination=…&travelmode=…`），不需要 API key。
+- 封面圖預設使用 Unsplash 圖片 URL，可在新增旅程時自行更改。
+
+## 專案結構
+
+```text
+app/            頁面與 API routes（app/api/fx、app/api/weather）
+components/     共用元件（AppShell、活動卡、天氣卡、貼紙、modal…）
+lib/            store（localStorage）、types、fx / map-utils / weather-utils
+public/         靜態檔案
+```
