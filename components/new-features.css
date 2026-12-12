@@ -1992,3 +1992,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   0%, 100% { opacity: 0.15; transform: scale(0.8); }
   50% { opacity: 0.95; transform: scale(1.25); }
 }
+
+/* Add-activity / add-trip affordances stay obvious over dark weather
+   backgrounds (Shirakawa light-up, aurora) and dense snow */
+.add-activity-row {
+  padding: 6px 0 10px;
+}
+.add-activity-row .add-link {
+  padding: 11px 22px;
+  border: 2px dashed rgba(188, 0, 45, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 18px rgba(60, 40, 60, 0.16);
+  font-size: 13px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.add-activity-row .add-link:hover {
+  background: #fff0f3;
+  border-color: var(--red);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.add-activity-line { background: rgba(188, 0, 45, 0.35); }
+.app-shell:has(.weather-bg-shirakawa) .add-trip-tile,
+.app-shell:has(.weather-bg-aurora) .add-trip-tile {
+  border: 2px dashed rgba(188, 0, 45, 0.6);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 26px rgba(30, 36, 70, 0.22);
+}
+.app-shell:has(.weather-bg-shirakawa) .add-trip-tile h3,
+.app-shell:has(.weather-bg-aurora) .add-trip-tile h3 { color: var(--ink); }
+.app-shell:has(.weather-bg-shirakawa) .add-trip-tile p,
+.app-shell:has(.weather-bg-aurora) .add-trip-tile p { color: #6d7a77; }
