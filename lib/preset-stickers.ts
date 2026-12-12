@@ -1,11 +1,12 @@
 // 內置手帳貼紙庫：大部分以 inline SVG 生成 data URL，唔需要外部圖片；
-// 「日系插畫」分類係水彩插畫圖檔，放喺 public/stickers/japan/（WebP 內容
-// 包喺 SVG 檔入面，方便經 GitHub connector 以文字檔推送），
+// 「豆豆」同「日系插畫」分類係插畫圖檔，分別放喺 public/stickers/cat/
+// 同 public/stickers/japan/（WebP 內容包喺 SVG 檔入面，方便經 GitHub
+// connector 以文字檔推送），
 // src 用公開路徑引用（貼上頁面時 store 只保存路徑字串，一樣細）。
 // 每張都係細檔案，貼好多張都唔會輕易爆 localStorage；
 // 只有真正貼咗上頁面嗰張先會經 store 保存，成個庫唔會塞入 localStorage。
 
-export type PresetStickerCategory = 'japan' | 'travel' | 'tape' | 'stamp' | 'cute' | 'food'
+export type PresetStickerCategory = 'cat' | 'japan' | 'travel' | 'tape' | 'stamp' | 'cute' | 'food'
 
 export type PresetSticker = {
   id: string
@@ -17,6 +18,7 @@ export type PresetSticker = {
 }
 
 export const PRESET_STICKER_CATEGORIES: { id: PresetStickerCategory; label: string }[] = [
+  { id: 'cat', label: '豆豆' },
   { id: 'japan', label: '日系插畫' },
   { id: 'travel', label: '旅行' },
   { id: 'tape', label: '和紙膠帶' },
@@ -188,6 +190,12 @@ function label(id: string, name: string, value: string, bg: string, fg: string, 
   return preset(id, name, 'stamp', 152, 76, body, 180, 90)
 }
 
+// ---- 豆豆（Cathy 隻貓，塗鴉風圖檔） -----------------------------------------
+
+function catSticker(slug: string, name: string, width: number, height: number): PresetSticker {
+  return { id: `preset-cat-${slug}`, name, category: 'cat', src: `/stickers/cat/${slug}.svg`, width, height }
+}
+
 // ---- 日系插畫（水彩圖檔） ---------------------------------------------------
 
 function japanSticker(slug: string, name: string, width: number, height: number): PresetSticker {
@@ -197,6 +205,34 @@ function japanSticker(slug: string, name: string, width: number, height: number)
 // ---- 貼紙清單 -------------------------------------------------------------
 
 export const PRESET_STICKERS: PresetSticker[] = [
+  // 豆豆・旅行篇
+  catSticker('depart', '豆豆・旅行・出發啦', 160, 137),
+  catSticker('photo', '豆豆・旅行・影相啦', 160, 180),
+  catSticker('shinkansen', '豆豆・旅行・坐新幹線', 160, 160),
+  catSticker('yummy', '豆豆・旅行・好好味', 160, 165),
+  catSticker('shopping', '豆豆・旅行・買買買', 160, 142),
+  catSticker('lost', '豆豆・旅行・迷路喇', 160, 163),
+  catSticker('onsen', '豆豆・旅行・浸溫泉', 160, 164),
+  catSticker('tired', '豆豆・旅行・攰死喇', 160, 117),
+  catSticker('sakura', '豆豆・旅行・櫻花', 160, 175),
+  catSticker('boarding', '豆豆・旅行・登機啦', 160, 156),
+  catSticker('takoyaki', '豆豆・旅行・章魚燒', 160, 158),
+  catSticker('home-sleep', '豆豆・旅行・返屋企瞓', 160, 140),
+
+  // 豆豆・日常篇
+  catSticker('daily-morning', '豆豆・日常・早晨', 160, 156),
+  catSticker('daily-goodnight', '豆豆・日常・晚安', 160, 160),
+  catSticker('daily-hungry', '豆豆・日常・肚餓', 160, 170),
+  catSticker('daily-belly', '豆豆・日常・摸摸', 160, 158),
+  catSticker('daily-ignore', '豆豆・日常・唔理你', 160, 186),
+  catSticker('daily-what', '豆豆・日常・咩事', 160, 193),
+  catSticker('daily-let-me-out', '豆豆・日常・放我出去', 160, 163),
+  catSticker('daily-box', '豆豆・日常・啱啱好', 160, 165),
+  catSticker('daily-not-me', '豆豆・日常・唔關我事', 160, 142),
+  catSticker('daily-love', '豆豆・日常・愛你', 160, 209),
+  catSticker('daily-laugh', '豆豆・日常・哈哈哈', 160, 179),
+  catSticker('daily-bye', '豆豆・日常・拜拜', 160, 190),
+
   // 日系插畫
   japanSticker('maneki-neko', '招財貓', 136, 170),
   japanSticker('mt-fuji', '富士山櫻花', 144, 170),
