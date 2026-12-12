@@ -1,12 +1,13 @@
 // 內置手帳貼紙庫：大部分以 inline SVG 生成 data URL，唔需要外部圖片；
-// 「豆豆」同「日系插畫」分類係插畫圖檔，分別放喺 public/stickers/cat/
-// 同 public/stickers/japan/（WebP 內容包喺 SVG 檔入面，方便經 GitHub
+// 「豆豆」「潮偉」「豆豆×潮偉」同「日系插畫」分類係插畫圖檔，分別放喺
+// public/stickers/cat/、chiuwai/、duo/ 同 japan/（WebP 內容包喺 SVG
+// 檔入面，方便經 GitHub
 // connector 以文字檔推送），
 // src 用公開路徑引用（貼上頁面時 store 只保存路徑字串，一樣細）。
 // 每張都係細檔案，貼好多張都唔會輕易爆 localStorage；
 // 只有真正貼咗上頁面嗰張先會經 store 保存，成個庫唔會塞入 localStorage。
 
-export type PresetStickerCategory = 'cat' | 'japan' | 'travel' | 'tape' | 'stamp' | 'cute' | 'food'
+export type PresetStickerCategory = 'cat' | 'chiuwai' | 'duo' | 'japan' | 'travel' | 'tape' | 'stamp' | 'cute' | 'food'
 
 export type PresetSticker = {
   id: string
@@ -19,6 +20,8 @@ export type PresetSticker = {
 
 export const PRESET_STICKER_CATEGORIES: { id: PresetStickerCategory; label: string }[] = [
   { id: 'cat', label: '豆豆' },
+  { id: 'chiuwai', label: '潮偉' },
+  { id: 'duo', label: '豆豆×潮偉' },
   { id: 'japan', label: '日系插畫' },
   { id: 'travel', label: '旅行' },
   { id: 'tape', label: '和紙膠帶' },
@@ -196,6 +199,18 @@ function catSticker(slug: string, name: string, width: number, height: number): 
   return { id: `preset-cat-${slug}`, name, category: 'cat', src: `/stickers/cat/${slug}.svg`, width, height }
 }
 
+// ---- 潮偉（男朋友隻貓，惡版塗鴉風圖檔） -------------------------------------
+
+function chiuwaiSticker(slug: string, name: string, width: number, height: number): PresetSticker {
+  return { id: `preset-chiuwai-${slug}`, name, category: 'chiuwai', src: `/stickers/chiuwai/${slug}.svg`, width, height }
+}
+
+// ---- 豆豆×潮偉合體篇 ---------------------------------------------------------
+
+function duoSticker(slug: string, name: string, width: number, height: number): PresetSticker {
+  return { id: `preset-duo-${slug}`, name, category: 'duo', src: `/stickers/duo/${slug}.svg`, width, height }
+}
+
 // ---- 日系插畫（水彩圖檔） ---------------------------------------------------
 
 function japanSticker(slug: string, name: string, width: number, height: number): PresetSticker {
@@ -232,6 +247,34 @@ export const PRESET_STICKERS: PresetSticker[] = [
   catSticker('daily-love', '豆豆・日常・愛你', 160, 209),
   catSticker('daily-laugh', '豆豆・日常・哈哈哈', 160, 179),
   catSticker('daily-bye', '豆豆・日常・拜拜', 160, 190),
+
+  // 潮偉・旅行篇（惡版）
+  chiuwaiSticker('depart', '潮偉・旅行・出發啦', 160, 143),
+  chiuwaiSticker('photo', '潮偉・旅行・影相啦', 160, 176),
+  chiuwaiSticker('shinkansen', '潮偉・旅行・坐新幹線', 160, 156),
+  chiuwaiSticker('yummy', '潮偉・旅行・好好味', 160, 162),
+  chiuwaiSticker('shopping', '潮偉・旅行・買買買', 160, 154),
+  chiuwaiSticker('lost', '潮偉・旅行・迷路喇', 160, 173),
+  chiuwaiSticker('onsen', '潮偉・旅行・浸溫泉', 160, 163),
+  chiuwaiSticker('tired', '潮偉・旅行・攰死喇', 160, 125),
+  chiuwaiSticker('sakura', '潮偉・旅行・櫻花', 160, 174),
+  chiuwaiSticker('boarding', '潮偉・旅行・登機啦', 160, 146),
+  chiuwaiSticker('takoyaki', '潮偉・旅行・章魚燒', 160, 159),
+  chiuwaiSticker('home-sleep', '潮偉・旅行・返屋企瞓', 160, 138),
+
+  // 豆豆×潮偉合體篇
+  duoSticker('depart', '豆豆×潮偉・一齊出發', 160, 150),
+  duoSticker('photo', '豆豆×潮偉・影相啦', 160, 149),
+  duoSticker('nap', '豆豆×潮偉・瞓陣先', 160, 158),
+  duoSticker('yummy', '豆豆×潮偉・好好味', 160, 151),
+  duoSticker('sakura', '豆豆×潮偉・櫻花', 160, 155),
+  duoSticker('onsen', '豆豆×潮偉・浸溫泉', 160, 154),
+  duoSticker('ignore', '豆豆×潮偉・唔理你', 160, 150),
+  duoSticker('mine', '豆豆×潮偉・我嘅', 160, 155),
+  duoSticker('dinner', '豆豆×潮偉・開飯', 160, 155),
+  duoSticker('love', '豆豆×潮偉・愛你', 160, 142),
+  duoSticker('laugh', '豆豆×潮偉・哈哈哈', 160, 137),
+  duoSticker('bye', '豆豆×潮偉・拜拜', 160, 138),
 
   // 日系插畫
   japanSticker('maneki-neko', '招財貓', 136, 170),
