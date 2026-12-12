@@ -3,8 +3,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { initialTrips } from './data'
 import { defaultSettings } from './settings'
-import { mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
-import { SharedSyncError, dataUrlToBlob, fetchSharedTrip, pushSharedTrip, uploadSharedPdf, type SharedRecordResponse } from './shared-sync'
+import { isNameInRemovedList, mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
+import { SharedSyncError, dataUrlToBlob, fetchSharedTrip, getDisplayName, pushSharedTrip, uploadSharedPdf, type SharedRecordResponse } from './shared-sync'
 import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker, Trip, TripMember, UserSettings } from './types'
 
 const STORAGE_KEY = 'japantrip-trips-v1'
@@ -122,11 +122,38 @@ export function TripProvider({ children }: { children: ReactNode }) {
       const merged = mergeRemoteTrip(local, record.trip)
       merged.sharedVersion = record.version
       merged.sharedViewOnly = record.viewOnly
-      merged.sharedRole = local.sharedRole === 'owner' ? 'owner' : record.viewOnly ? 'viewer' : 'editor'
+      merged.sharedRemovedNames = record.removedNames ?? []
+      // Removed by the owner? Identity is the display name. The local
+      // copy stays for viewing, but editing/pushing stops immediately.
+      // After a restore the name leaves the blocked list, yet editing
+      // only resumes once the friend rejoins via the invite link (so
+      // they are back in members), not silently mid-session.
+      const myName = getDisplayName()
+      const blockedNow = local.sharedRole !== 'owner' && isNameInRemovedList(record.removedNames, myName)
+      const backInMembers = record.trip.members.some(
+        (member) => member.name.trim().toLowerCase() === myName.trim().toLowerCase(),
+      )
+      const wasRemoved = Boolean(local.sharedRemoved)
+      const removed = blockedNow || (wasRemoved && !backInMembers)
+      merged.sharedRemoved = removed
+      merged.sharedRole = local.sharedRole === 'owner'
+        ? 'owner'
+        : removed || record.viewOnly
+          ? 'viewer'
+          : 'editor'
       baselineRef.current.set(record.token, sharedTripFingerprint(merged))
       setTrips((current) => current.map((trip) => (trip.id === local.id ? merged : trip)))
-      setStatus(local.id, record.viewOnly && merged.sharedRole !== 'owner' ? 'readonly' : 'synced', record.viewOnly && merged.sharedRole !== 'owner' ? '唯讀模式' : '已同步 · 剛剛')
-      if (notice) setSharedNotice(notice)
+      if (removed) {
+        setStatus(local.id, 'readonly', '已被移出')
+        if (!wasRemoved) {
+          setSharedNotice('你已被行程主人移出呢趟行程，唔可以再編輯；本機副本會保留俾你睇。')
+        } else if (!blockedNow && isNameInRemovedList(local.sharedRemovedNames, myName)) {
+          setSharedNotice('行程主人已允許你重新加入，開邀請連結就可以再一齊 plan。')
+        }
+      } else {
+        setStatus(local.id, record.viewOnly && merged.sharedRole !== 'owner' ? 'readonly' : 'synced', record.viewOnly && merged.sharedRole !== 'owner' ? '唯讀模式' : '已同步 · 剛剛')
+        if (notice) setSharedNotice(notice)
+      }
     }
 
     const pushTrip = async (snapshot: Trip) => {
@@ -137,20 +164,24 @@ export function TripProvider({ children }: { children: ReactNode }) {
       try {
         const record = await pushSharedTrip(snapshot)
         baselineRef.current.set(token, sharedTripFingerprint(snapshot))
-        setTrips((current) => current.map((trip) => trip.sharedToken === token ? { ...trip, sharedVersion: record.version, sharedViewOnly: record.viewOnly } : trip))
+        setTrips((current) => current.map((trip) => trip.sharedToken === token ? { ...trip, sharedVersion: record.version, sharedViewOnly: record.viewOnly, sharedRemovedNames: record.removedNames ?? trip.sharedRemovedNames } : trip))
         setStatus(snapshot.id, 'synced', '已同步 · 剛剛')
       } catch (error) {
         if (error instanceof SharedSyncError && error.status === 409 && error.record) {
           const local = tripsRef.current.find((trip) => trip.sharedToken === token) || snapshot
           applyRemote(local, error.record, '朋友剛剛更新咗行程，已載入最新版本；你啱啱嘅改動可能要重做一次。')
         } else if (error instanceof SharedSyncError && error.status === 403) {
-          try {
-            const record = await fetchSharedTrip(token)
-            const local = tripsRef.current.find((trip) => trip.sharedToken === token) || snapshot
-            applyRemote(local, record, '這趟旅程已改為唯讀，你嘅改動未有儲存。')
-          } catch { setStatus(snapshot.id, 'readonly', '唯讀模式') }
+          const local = tripsRef.current.find((trip) => trip.sharedToken === token) || snapshot
+          if (error.record) {
+            applyRemote(local, error.record, '這趟旅程已改為唯讀，你嘅改動未有儲存。')
+          } else {
+            try {
+              const record = await fetchSharedTrip(token)
+              applyRemote(local, record, '這趟旅程已改為唯讀，你嘅改動未有儲存。')
+            } catch { setStatus(snapshot.id, 'readonly', '唯讀模式') }
+          }
         } else if (error instanceof SharedSyncError && error.status === 404) {
-          setTrips((current) => current.map((trip) => trip.sharedToken === token ? { ...trip, sharedToken: undefined, sharedVersion: undefined, sharedRole: undefined, sharedViewOnly: undefined, ownerSecret: undefined } : trip))
+          setTrips((current) => current.map((trip) => trip.sharedToken === token ? { ...trip, sharedToken: undefined, sharedVersion: undefined, sharedRole: undefined, sharedViewOnly: undefined, ownerSecret: undefined, sharedRemoved: undefined, sharedRemovedNames: undefined } : trip))
           baselineRef.current.delete(token)
           setSharedNotice('分享已停止，行程會保留喺你嘅裝置。')
         } else {
@@ -162,7 +193,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
     }
 
     const canPush = (trip: Trip) =>
-      Boolean(trip.sharedToken) && trip.sharedRole !== 'viewer' && !(trip.sharedViewOnly && trip.sharedRole !== 'owner')
+      Boolean(trip.sharedToken) && !trip.sharedRemoved && trip.sharedRole !== 'viewer' && !(trip.sharedViewOnly && trip.sharedRole !== 'owner')
 
     // Migrate legacy inline reservation PDFs (fileDataUrl, no fileId) to
     // cloud file storage so friends can see them too. Runs when a trip is
@@ -225,7 +256,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
         if (!pushingRef.current.has(trip.sharedToken)) {
           pushingRef.current.add(trip.sharedToken)
           fetchSharedTrip(trip.sharedToken)
-            .then((record) => applyRemote(trip, record, '這趟旅程是唯讀，改動未有儲存。'))
+            .then((record) => applyRemote(trip, record, trip.sharedRemoved ? '你已被行程主人移出，改動未有儲存。' : '這趟旅程是唯讀，改動未有儲存。'))
             .catch(() => setStatus(trip.id, 'readonly', '唯讀模式'))
             .finally(() => pushingRef.current.delete(trip.sharedToken as string))
         }
@@ -266,7 +297,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
           }
         } catch (error) {
           if (error instanceof SharedSyncError && error.status === 404) {
-            setTrips((current) => current.map((item) => item.sharedToken === trip.sharedToken ? { ...item, sharedToken: undefined, sharedVersion: undefined, sharedRole: undefined, sharedViewOnly: undefined, ownerSecret: undefined } : item))
+            setTrips((current) => current.map((item) => item.sharedToken === trip.sharedToken ? { ...item, sharedToken: undefined, sharedVersion: undefined, sharedRole: undefined, sharedViewOnly: undefined, ownerSecret: undefined, sharedRemoved: undefined, sharedRemovedNames: undefined } : item))
             baselineRef.current.delete(trip.sharedToken)
             setSharedNotice('分享已停止，行程會保留喺你嘅裝置。')
           }
@@ -290,6 +321,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
           const merged = mergeRemoteTrip(existing, record.trip)
           merged.sharedVersion = record.version
           merged.sharedViewOnly = record.viewOnly
+          merged.sharedRemoved = false
+          merged.sharedRemovedNames = record.removedNames ?? []
           merged.sharedRole = existing.sharedRole === 'owner' ? 'owner' : role
           baselineRef.current.set(record.token, sharedTripFingerprint(merged))
           setTrips((current) => current.map((trip) => trip.id === existing.id ? merged : trip))
@@ -305,6 +338,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
         imported.sharedToken = record.token
         imported.sharedVersion = record.version
         imported.sharedViewOnly = record.viewOnly
+        imported.sharedRemoved = false
+        imported.sharedRemovedNames = record.removedNames ?? []
         imported.sharedRole = role
         baselineRef.current.set(record.token, sharedTripFingerprint(imported))
         setTrips((current) => [imported, ...current])

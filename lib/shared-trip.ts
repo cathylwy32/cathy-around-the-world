@@ -13,6 +13,18 @@ const FILE_ID_RE = /^[A-Za-z0-9_-]{16,64}$/
 export const isValidFileId = (value: unknown): value is string =>
   typeof value === 'string' && FILE_ID_RE.test(value)
 
+/** Member identity is the display name; compare trimmed + case-insensitive. */
+export const normalizeMemberName = (name: string) => name.trim().toLowerCase()
+
+export const isNameInRemovedList = (
+  removedNames: string[] | undefined,
+  name: string | null | undefined,
+) =>
+  Boolean(name && name.trim()) &&
+  (removedNames ?? []).some(
+    (removed) => normalizeMemberName(removed) === normalizeMemberName(name as string),
+  )
+
 const str = (value: unknown, max = 500): string =>
   typeof value === 'string' ? value.slice(0, max) : ''
 
@@ -160,5 +172,7 @@ export function mergeRemoteTrip(local: Trip, remote: Trip): Trip {
     sharedRole: local.sharedRole,
     sharedViewOnly: local.sharedViewOnly,
     ownerSecret: local.ownerSecret,
+    sharedRemoved: local.sharedRemoved,
+    sharedRemovedNames: local.sharedRemovedNames,
   }
 }

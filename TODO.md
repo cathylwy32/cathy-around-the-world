@@ -39,6 +39,7 @@
 
 - [x] 朋友一齊 plan 同一趟行程（雲端分享編輯）：邀請連結 `/join/<token>`，朋友唔使登入、入名加入後一齊編輯，改動 debounce 自動同步 + 5 秒 poll 拉取，version 衝突 409 套用最新版並提示（唔靜靜覆蓋）。Server `app/api/shared` 用 private Vercel Blob（`cathy-shared-trips`，`BLOB_READ_WRITE_TOKEN`）儲存，本機無 token 時 fallback `.data/shared/` 檔案；token 192-bit 隨機、owner 密鑰只存 hash、主人可改唯讀/停止分享（刪雲端副本）。同步行程/預算/購物/檢查清單/預約 metadata/成員；貼紙留喺各自裝置唔上雲端。唯讀模式行程頁擋增刪改拖曳，server 403 做後盾。
 - [x] 預約 PDF 雲端同步（Cathy 要求全部同步到）：`POST/GET/DELETE /api/shared/[token]/files[/fileId]`，PDF 存入同一 private Blob store `shared-files/<token>/<fileId>.pdf`（+ filename sidecar；本機 fallback `.data/shared-files/`），fileId 144-bit 隨機、magic bytes 驗證真 PDF、2.5MB 上限 server 把關；reservation 同步 `fileId/fileName/fileSize` 參照，inline `fileDataUrl` 永不上雲端。共享旅程上傳 PDF 即上雲端，朋友可預覽/下載（唯讀都得）；唯讀時只有主人可上傳/刪除；既有本機 PDF 喺建立分享/同步時自動遷移上雲端（失敗保留本機、冷卻重試、唔無限 loop）；刪除/更換預約 PDF 同步刪雲端檔；停止分享一併刪晒該 token 所有 PDF。非共享旅程維持本機 data URL 行為。貼紙仍然唔同步。
+- [x] 主人移出朋友（Cathy 要求）：record 加 `removedNames`；`POST /api/shared/[token]/members/remove|restore` 只有主人（owner secret）可呼叫、唔可以刪主人自己；被移出者由 members 移除兼名字封鎖——同名再 join 403、PUT 同步（`x-member-name` header）403、PDF 上傳/刪除 403，stale client 推送唔可以復活已移出成員。Client：分享 panel 主人撳朋友 chip ✕ 移出、已移出名單可「允許重新加入」（朋友再開連結返嚟）；被移出者 poll 到即變唯讀、停止 push、本機副本保留，join 頁顯示已被移出唔會 auto-join 重試。身份靠名字＋連結，改名理論上入得返，屬無登入設計固有限制，UI 無誇大。
 
 ## 尚待 Cathy 決定／未做
 

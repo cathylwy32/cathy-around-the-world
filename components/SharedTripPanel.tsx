@@ -1,12 +1,14 @@
 'use client'
 
-import { Check, Cloud, Copy, Eye, Link2, Lock, UsersRound } from 'lucide-react'
+import { Check, Cloud, Copy, Eye, Link2, Lock, RotateCcw, UserX, UsersRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTrips } from '@/lib/store'
 import {
   createSharedTrip,
   getDisplayName,
   inviteUrl,
+  removeSharedMember,
+  restoreSharedMember,
   setDisplayName,
   setSharedViewOnly,
   stopSharedTrip,
@@ -26,7 +28,9 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
 
   const isShared = Boolean(trip.sharedToken)
   const isOwner = trip.sharedRole === 'owner'
-  const isViewer = trip.sharedRole === 'viewer' || (trip.sharedViewOnly && !isOwner)
+  const isRemoved = Boolean(trip.sharedRemoved) && !isOwner
+  const isViewer = isRemoved || trip.sharedRole === 'viewer' || (trip.sharedViewOnly && !isOwner)
+  const removedNames = trip.sharedRemovedNames ?? []
   const link = trip.sharedToken ? inviteUrl(trip.sharedToken) : ''
   const status = sharedStatus[trip.id]
 
@@ -44,6 +48,8 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
         sharedRole: 'owner',
         sharedViewOnly: record.viewOnly,
         ownerSecret: record.ownerSecret,
+        sharedRemoved: false,
+        sharedRemovedNames: record.removedNames ?? [],
         shareEnabled: true,
       })
     } catch (err) {
@@ -68,7 +74,7 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
     setError(null)
     try {
       const record = await setSharedViewOnly(trip, !trip.sharedViewOnly)
-      updateTrip(trip.id, { sharedViewOnly: record.viewOnly, sharedVersion: record.version })
+      updateTrip(trip.id, { sharedViewOnly: record.viewOnly, sharedVersion: record.version, sharedRemovedNames: record.removedNames ?? [] })
     } catch (err) {
       setError(err instanceof Error ? err.message : '未能更改設定。')
     } finally {
@@ -88,10 +94,46 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
         sharedRole: undefined,
         sharedViewOnly: undefined,
         ownerSecret: undefined,
+        sharedRemoved: undefined,
+        sharedRemovedNames: undefined,
         shareEnabled: false,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : '未能停止分享。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeMember = async (name: string) => {
+    if (!window.confirm(`確定要移出「${name}」？佢會即刻唔可以再編輯呢趟行程，亦唔可以用同一個名重新加入；之後可以喺下面允許佢返嚟。`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      const record = await removeSharedMember(trip, name)
+      updateTrip(trip.id, {
+        members: record.trip.members,
+        sharedVersion: record.version,
+        sharedRemovedNames: record.removedNames ?? [],
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '未能移出朋友。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const restoreMember = async (name: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const record = await restoreSharedMember(trip, name)
+      updateTrip(trip.id, {
+        sharedVersion: record.version,
+        sharedRemovedNames: record.removedNames ?? [],
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '未能允許朋友重新加入。')
     } finally {
       setBusy(false)
     }
@@ -128,18 +170,21 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
     <section className={`panel shared-panel ${compact ? 'compact' : ''}`}>
       <div className="panel-heading">
         <div>
-          <h2><Cloud size={17} /> 雲端分享中{isViewer ? '（唯讀）' : ''}</h2>
+          <h2><Cloud size={17} /> {isRemoved ? '已被移出呢趟行程' : `雲端分享中${isViewer ? '（唯讀）' : ''}`}</h2>
           <p>
-            {isOwner
-              ? '朋友開下面條連結就可以一齊編輯，改動會自動同步。'
-              : isViewer
-                ? '你而家係唯讀模式，可以睇行程但唔可以修改。'
-                : '你同朋友一齊編輯緊呢趟行程，改動會自動同步。'}
+            {isRemoved
+              ? '你已被行程主人移出，唔可以再編輯呢趟行程。本機副本會保留俾你睇，但改動唔會再同步。'
+              : isOwner
+                ? '朋友開下面條連結就可以一齊編輯，改動會自動同步。撳朋友名旁邊嘅 ✕ 可以移出佢。'
+                : isViewer
+                  ? '你而家係唯讀模式，可以睇行程但唔可以修改。'
+                  : '你同朋友一齊編輯緊呢趟行程，改動會自動同步。'}
           </p>
         </div>
-        <span className="status-pill share-on"><span className="status-dot" />{status?.message || '已同步'}</span>
+        <span className="status-pill share-on"><span className="status-dot" />{isRemoved ? '已被移出' : status?.message || '已同步'}</span>
       </div>
 
+      {!isRemoved && (
       <div className="share-link-box">
         <Link2 size={17} />
         <span>{link}</span>
@@ -147,7 +192,8 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
           {copied ? <Check size={16} /> : <Copy size={16} />}
         </button>
       </div>
-      {copied && <p className="muted-small">已複製，send 俾朋友就得。</p>}
+      )}
+      {copied && !isRemoved && <p className="muted-small">已複製，send 俾朋友就得。</p>}
 
       <div className="shared-members">
         <strong><UsersRound size={14} /> 一齊 plan 嘅朋友</strong>
@@ -155,10 +201,44 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
           {trip.members.map((member) => (
             <span key={member.id} className="shared-member-chip">
               {member.name}{member.status === 'owner' ? '（主人）' : ''}
+              {isOwner && member.status !== 'owner' && (
+                <button
+                  type="button"
+                  className="shared-member-remove"
+                  disabled={busy}
+                  onClick={() => removeMember(member.name)}
+                  aria-label={`移出${member.name}`}
+                  title={`移出${member.name}`}
+                >
+                  <X size={12} />
+                </button>
+              )}
             </span>
           ))}
         </div>
       </div>
+
+      {isOwner && removedNames.length > 0 && (
+        <div className="shared-members shared-removed-members">
+          <strong><UserX size={14} /> 已移出嘅朋友</strong>
+          <div className="shared-member-chips">
+            {removedNames.map((name) => (
+              <span key={name} className="shared-member-chip removed">
+                {name}
+                <button
+                  type="button"
+                  className="shared-member-restore"
+                  disabled={busy}
+                  onClick={() => restoreMember(name)}
+                >
+                  <RotateCcw size={11} />允許重新加入
+                </button>
+              </span>
+            ))}
+          </div>
+          <p className="muted-small">已移出嘅朋友用同一個名唔可以再編輯或者重新加入；允許之後，佢再開邀請連結就可以返嚟一齊 plan。</p>
+        </div>
+      )}
 
       {isOwner && (
         <div className="shared-owner-actions">
@@ -170,7 +250,7 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
           </button>
         </div>
       )}
-      <p className="muted-small">預約 PDF 會同步俾所有人預覽同下載；只有貼紙留喺各自裝置，唔會同步。</p>
+      {!isRemoved && <p className="muted-small">預約 PDF 會同步俾所有人預覽同下載；只有貼紙留喺各自裝置，唔會同步。</p>}
       {sharedNotice && <div className="shared-notice" role="status">{sharedNotice}</div>}
       {error && <div className="form-error" role="alert">{error}</div>}
     </section>

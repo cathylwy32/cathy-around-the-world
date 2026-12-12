@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isValidFileId } from '@/lib/shared-trip'
 import {
+  REMOVED_MEMBER_MESSAGE,
   deleteSharedFile,
+  isRemovedName,
   isValidToken,
+  memberNameFromHeader,
   readSharedFile,
   readSharedRecord,
   secretMatches,
@@ -50,6 +53,12 @@ export async function DELETE(
   if (!record) return notFound()
 
   const isOwner = secretMatches(request.headers.get('x-owner-secret'), record.ownerSecretHash)
+  if (!isOwner && isRemovedName(record, memberNameFromHeader(request))) {
+    return NextResponse.json(
+      { error: REMOVED_MEMBER_MESSAGE, code: 'removed' },
+      { status: 403 },
+    )
+  }
   if (record.viewOnly && !isOwner) {
     return NextResponse.json(
       { error: '這趟旅程目前是唯讀，只有旅程主人可以刪除 PDF。' },

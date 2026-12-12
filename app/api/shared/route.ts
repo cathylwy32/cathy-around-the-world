@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
     viewOnly: false,
     ownerSecretHash: hashSecret(ownerSecret),
     trip,
+    removedNames: [],
   }
   await writeSharedRecord(record)
   return NextResponse.json({ ...publicRecord(record), ownerSecret }, { status: 201 })

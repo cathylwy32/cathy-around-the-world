@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeTripForShare } from '@/lib/shared-trip'
 import {
   MAX_TRIP_BYTES,
+  REMOVED_MEMBER_MESSAGE,
   deleteAllSharedFiles,
   deleteSharedRecord,
+  isRemovedName,
   isValidToken,
+  memberNameFromHeader,
+  normalizeMemberName,
   publicRecord,
   readSharedRecord,
+  removedNamesOf,
   secretMatches,
   writeSharedRecord,
 } from '@/lib/server/shared-store'
@@ -53,6 +58,12 @@ export async function PUT(
   if (!record) return notFound()
 
   const isOwner = secretMatches(ownerSecretOf(request, body), record.ownerSecretHash)
+  if (!isOwner && isRemovedName(record, memberNameFromHeader(request))) {
+    return NextResponse.json(
+      { error: REMOVED_MEMBER_MESSAGE, code: 'removed', ...publicRecord(record) },
+      { status: 403 },
+    )
+  }
   if (record.viewOnly && !isOwner) {
     return NextResponse.json(
       { error: '這趟旅程目前是唯讀，只有旅程主人可以修改。' },
@@ -68,6 +79,13 @@ export async function PUT(
   const trip = sanitizeTripForShare(body.trip)
   if (!trip) {
     return NextResponse.json({ error: '旅程資料不完整，未能同步。' }, { status: 400 })
+  }
+  // A stale client must not resurrect a friend the owner removed.
+  const removed = removedNamesOf(record).map(normalizeMemberName)
+  if (removed.length) {
+    trip.members = trip.members.filter(
+      (member) => member.status === 'owner' || !removed.includes(normalizeMemberName(member.name)),
+    )
   }
   const updated = {
     ...record,

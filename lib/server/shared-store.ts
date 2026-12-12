@@ -18,6 +18,8 @@ export type SharedTripRecord = {
   viewOnly: boolean
   ownerSecretHash: string
   trip: Trip
+  /** Display names the owner has removed; they cannot rejoin or edit. */
+  removedNames?: string[]
 }
 
 export const MAX_TRIP_BYTES = 512 * 1024
@@ -34,6 +36,39 @@ export function secretMatches(secret: string | null, expectedHash: string): bool
   const actual = Buffer.from(hashSecret(secret))
   const expected = Buffer.from(expectedHash)
   return actual.length === expected.length && timingSafeEqual(actual, expected)
+}
+
+// ---- Removed members ---------------------------------------------------
+// Identity is name + invite link (no login), so removal blocks a display
+// name: joining, pushing edits and PDF upload/delete with that name are
+// rejected until the owner allows the name back.
+
+export const REMOVED_MEMBER_MESSAGE =
+  '你已被行程主人移出呢趟行程，唔可以再編輯或者用同一個名重新加入。'
+
+export const normalizeMemberName = (name: string) => name.trim().toLowerCase()
+
+export const removedNamesOf = (record: SharedTripRecord): string[] =>
+  Array.isArray(record.removedNames) ? record.removedNames : []
+
+export const isRemovedName = (record: SharedTripRecord, name: string | null | undefined) =>
+  Boolean(name && name.trim()) &&
+  removedNamesOf(record).some(
+    (removed) => normalizeMemberName(removed) === normalizeMemberName(name as string),
+  )
+
+export const ownerMemberName = (record: SharedTripRecord): string =>
+  record.trip.members.find((member) => member.status === 'owner')?.name || ''
+
+/** Decode the x-member-name header (client sends it URI-encoded). */
+export function memberNameFromHeader(request: { headers: Headers }): string {
+  const raw = request.headers.get('x-member-name')
+  if (!raw) return ''
+  try {
+    return decodeURIComponent(raw).trim().slice(0, 80)
+  } catch {
+    return raw.trim().slice(0, 80)
+  }
 }
 
 const useBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN)
@@ -230,5 +265,8 @@ export function publicRecord(record: SharedTripRecord) {
     viewOnly: record.viewOnly,
     trip: record.trip,
     members: record.trip.members,
+    // Names only, so a removed friend's client can tell it was removed
+    // and the owner can see who is blocked. No secrets here.
+    removedNames: removedNamesOf(record),
   }
 }

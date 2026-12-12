@@ -1685,7 +1685,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .shared-members { margin-top: 14px; }
 .shared-members strong { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #687471; }
 .shared-member-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
-.shared-member-chip { padding: 6px 11px; border-radius: 99px; background: #fff0f3; color: #873246; font-size: 11px; font-weight: 600; }
+.shared-member-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 99px; background: #fff0f3; color: #873246; font-size: 11px; font-weight: 600; }
+.shared-member-remove { display: inline-grid; place-items: center; width: 17px; height: 17px; padding: 0; border: 0; border-radius: 99px; background: rgba(188, 0, 45, .12); color: var(--red); cursor: pointer; }
+.shared-member-remove:hover:not(:disabled) { background: var(--red); color: #fff; }
+.shared-member-remove:disabled { opacity: .5; cursor: default; }
+.shared-removed-members { margin-top: 16px; }
+.shared-member-chip.removed { background: #f1f3f2; color: #7a8581; }
+.shared-member-restore { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid #cfd8d4; border-radius: 99px; background: #fff; color: #14664a; font-size: 10px; font-weight: 700; cursor: pointer; }
+.shared-member-restore:hover:not(:disabled) { border-color: #14664a; }
+.shared-member-restore:disabled { opacity: .5; cursor: default; }
 .shared-owner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
 .shared-owner-actions .button { min-height: 40px; }
 .shared-owner-actions .button.danger { color: var(--red); }

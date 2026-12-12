@@ -57,7 +57,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
 
       <WeatherSyncCard tripId={trip.id} defaultCity={defaultCity} />
       <SharedTripPanel trip={trip} compact />
-      {isViewer && <div className="shared-notice" role="status">唯讀模式：你可以睇呢趟行程，但唔可以修改。想一齊 plan 就叫旅程主人改返可以編輯。</div>}
+      {isViewer && <div className="shared-notice" role="status">{trip.sharedRemoved ? '你已被行程主人移出呢趟行程，唔可以再編輯；本機副本會保留俾你睇。' : '唯讀模式：你可以睇呢趟行程，但唔可以修改。想一齊 plan 就叫旅程主人改返可以編輯。'}</div>}
 
       <div className="planner-layout">
         <aside className="day-panel">

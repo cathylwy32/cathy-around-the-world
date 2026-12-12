@@ -4,7 +4,9 @@ import { CalendarHeart, Cloud, Eye, LoaderCircle, UsersRound } from 'lucide-reac
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTrips } from '@/lib/store'
+import { isNameInRemovedList } from '@/lib/shared-trip'
 import {
+  SharedSyncError,
   fetchSharedTrip,
   getDisplayName,
   joinSharedTrip,
@@ -19,8 +21,11 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
   const [name, setName] = useState(() => getDisplayName())
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
+  const [removed, setRemoved] = useState(false)
   const autoJoinAttempted = useRef(false)
-  const alreadyJoined = trips.some((trip) => trip.sharedToken === params.token)
+  const localTrip = trips.find((trip) => trip.sharedToken === params.token)
+  const alreadyJoined = Boolean(localTrip)
+  const isOwnerHere = localTrip?.sharedRole === 'owner'
 
   useEffect(() => {
     let cancelled = false
@@ -31,6 +36,13 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
   }, [params.token])
 
   const joinWithName = useCallback(async (cleanName: string, current: SharedRecordResponse) => {
+    // Removed friends get a clear message instead of a silent rejoin,
+    // even on a device that joined before (alreadyJoined shortcut).
+    if (!isOwnerHere && isNameInRemovedList(current.removedNames, cleanName)) {
+      setRemoved(true)
+      setJoining(false)
+      return
+    }
     setJoining(true)
     setError(null)
     try {
@@ -39,10 +51,14 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
       const tripId = importSharedTrip(joined, joined.viewOnly ? 'viewer' : 'editor')
       router.replace(`/trip/${tripId}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加入失敗，請稍後再試。')
+      if (err instanceof SharedSyncError && err.code === 'removed') {
+        setRemoved(true)
+      } else {
+        setError(err instanceof Error ? err.message : '加入失敗，請稍後再試。')
+      }
       setJoining(false)
     }
-  }, [alreadyJoined, importSharedTrip, params.token, router])
+  }, [alreadyJoined, importSharedTrip, isOwnerHere, params.token, router])
 
   const join = () => {
     if (!record) return
@@ -58,6 +74,10 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
     const params2 = new URLSearchParams(window.location.search)
     if (params2.has('rename')) return
     const savedName = getDisplayName().trim()
+    if (!isOwnerHere && savedName && isNameInRemovedList(record.removedNames, savedName)) {
+      setRemoved(true)
+      return
+    }
     if (!alreadyJoined && !savedName) return
     autoJoinAttempted.current = true
     const timer = window.setTimeout(() => {
@@ -65,7 +85,7 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
     }, 350)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [record, alreadyJoined])
+  }, [record, alreadyJoined, isOwnerHere])
 
   if (error && !record) {
     return (
@@ -75,6 +95,22 @@ export default function JoinSharedTripPage({ params }: { params: { token: string
           <h3>開唔到呢條邀請連結</h3>
           <p>{error}</p>
           <button type="button" className="button primary" onClick={() => router.push('/')}>去我的旅程</button>
+        </div>
+      </div>
+    )
+  }
+
+  if (removed) {
+    return (
+      <div className="page-wrap">
+        <div className="empty-state">
+          <CalendarHeart size={28} />
+          <h3>你已被行程主人移出</h3>
+          <p>你已被行程主人移出呢趟行程，唔可以再編輯或者用同一個名重新加入。{localTrip ? '你裝置上嘅本機副本會保留俾你睇。' : ''}</p>
+          {localTrip && (
+            <button type="button" className="button primary" onClick={() => router.push(`/trip/${localTrip.id}`)}>睇本機副本</button>
+          )}
+          <button type="button" className="button ghost" onClick={() => router.push('/')}>去我的旅程</button>
         </div>
       </div>
     )

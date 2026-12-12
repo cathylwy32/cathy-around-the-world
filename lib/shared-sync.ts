@@ -11,17 +11,23 @@ export type SharedRecordResponse = {
   viewOnly: boolean
   trip: Trip
   members: Trip['members']
+  /** Display names the owner has removed from this trip. */
+  removedNames: string[]
   ownerSecret?: string
   error?: string
+  code?: string
 }
 
 export class SharedSyncError extends Error {
   status: number
   record?: SharedRecordResponse
-  constructor(status: number, message: string, record?: SharedRecordResponse) {
+  /** Machine-readable reason, e.g. 'removed' when the owner removed you. */
+  code?: string
+  constructor(status: number, message: string, record?: SharedRecordResponse, code?: string) {
     super(message)
     this.status = status
     this.record = record
+    this.code = code
   }
 }
 
@@ -34,6 +40,12 @@ export const setDisplayName = (name: string) => {
   } catch {
     /* ignore */
   }
+}
+
+/** Identity header so the server can block removed friends (URI-encoded). */
+export const memberNameHeaders = (): Record<string, string> => {
+  const name = getDisplayName().trim()
+  return name ? { 'x-member-name': encodeURIComponent(name) } : {}
 }
 
 export const inviteUrl = (token: string) =>
@@ -51,6 +63,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       response.status,
       data.error || '同步失敗，請稍後再試。',
       data.trip ? data : undefined,
+      data.code,
     )
   }
   return data as T
@@ -77,7 +90,10 @@ export function joinSharedTrip(token: string, name: string) {
 export function pushSharedTrip(trip: Trip) {
   return request<SharedRecordResponse>(`/api/shared/${trip.sharedToken}`, {
     method: 'PUT',
-    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    headers: {
+      ...memberNameHeaders(),
+      ...(trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : {}),
+    },
     body: JSON.stringify({
       baseVersion: trip.sharedVersion ?? 0,
       trip: sanitizeTripForShare(trip),
@@ -100,6 +116,24 @@ export function stopSharedTrip(trip: Trip) {
   })
 }
 
+/** Owner-only: remove a friend; their name is blocked until restored. */
+export function removeSharedMember(trip: Trip, name: string) {
+  return request<SharedRecordResponse>(`/api/shared/${trip.sharedToken}/members/remove`, {
+    method: 'POST',
+    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    body: JSON.stringify({ name }),
+  })
+}
+
+/** Owner-only: allow a removed friend to rejoin via the invite link. */
+export function restoreSharedMember(trip: Trip, name: string) {
+  return request<SharedRecordResponse>(`/api/shared/${trip.sharedToken}/members/restore`, {
+    method: 'POST',
+    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    body: JSON.stringify({ name }),
+  })
+}
+
 // ---- Reservation PDF cloud files --------------------------------------
 
 export type SharedPdfUpload = { fileId: string; fileName: string; fileSize: number }
@@ -117,13 +151,16 @@ export async function uploadSharedPdf(
   form.append('file', file, fileName)
   const response = await fetch(`/api/shared/${trip.sharedToken}/files`, {
     method: 'POST',
-    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    headers: {
+      ...memberNameHeaders(),
+      ...(trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : {}),
+    },
     body: form,
     cache: 'no-store',
   })
-  const data = (await response.json().catch(() => ({}))) as SharedPdfUpload & { error?: string }
+  const data = (await response.json().catch(() => ({}))) as SharedPdfUpload & { error?: string; code?: string }
   if (!response.ok) {
-    throw new SharedSyncError(response.status, data.error || 'PDF 上傳失敗，請稍後再試。')
+    throw new SharedSyncError(response.status, data.error || 'PDF 上傳失敗，請稍後再試。', undefined, data.code)
   }
   return data
 }
@@ -136,7 +173,10 @@ export async function deleteSharedPdf(
   if (!trip.sharedToken) return
   await fetch(sharedPdfUrl(trip.sharedToken, fileId), {
     method: 'DELETE',
-    headers: trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : undefined,
+    headers: {
+      ...memberNameHeaders(),
+      ...(trip.ownerSecret ? { 'x-owner-secret': trip.ownerSecret } : {}),
+    },
     cache: 'no-store',
   }).catch(() => undefined)
 }

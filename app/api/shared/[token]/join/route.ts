@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  REMOVED_MEMBER_MESSAGE,
+  isRemovedName,
   isValidToken,
   publicRecord,
   readSharedRecord,
@@ -32,6 +34,12 @@ export async function POST(
     return NextResponse.json(
       { error: '找不到這個分享連結，可能已被停止分享。' },
       { status: 404 },
+    )
+  }
+  if (isRemovedName(record, name)) {
+    return NextResponse.json(
+      { error: REMOVED_MEMBER_MESSAGE, code: 'removed', ...publicRecord(record) },
+      { status: 403 },
     )
   }
   const now = new Date().toISOString()
