@@ -2399,7 +2399,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .trip-scene-train {
   position: absolute;
   left: 0;
-  bottom: 1.5%;
+  bottom: 9%;
   width: 64%;
   animation: trip-scene-train-cross 16s linear infinite;
   will-change: transform;

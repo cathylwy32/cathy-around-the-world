@@ -58,18 +58,9 @@ export function TripHeroCard({
 
 /** Compact animated banner for the top of the trip page. */
 export function TripSceneBanner({ trip }: { trip: Trip }) {
-  const countdown = departureCountdown(trip)
   return (
     <section className="trip-scene-banner" aria-label={`${trip.title} 旅行手帖橫額`}>
       <AnimatedTripScene compact />
-      <div className="trip-scene-banner-copy">
-        <strong>{trip.title}</strong>
-        <span>{formatTripDateRange(trip)}</span>
-      </div>
-      <div className="trip-scene-banner-countdown">
-        <strong>{countdown.headline}</strong>
-        <span>{countdown.caption}</span>
-      </div>
     </section>
   )
 }
