@@ -84,14 +84,36 @@ export function TripProvider({ children }: { children: ReactNode }) {
     try { const savedTrips = window.localStorage.getItem(STORAGE_KEY); if (savedTrips) { const parsed = JSON.parse(savedTrips); if (Array.isArray(parsed)) setTrips(parsed.filter((trip) => trip && typeof trip === 'object' && trip.id && trip.title).map(withDefaults)) } const savedSettings = window.localStorage.getItem(SETTINGS_KEY); if (savedSettings) setSettings({ ...defaultSettings, ...JSON.parse(savedSettings) }) } catch { /* keep defaults */ }
     setHydrated(true)
   }, [])
+  // Persist debounced: trips change on every sticker drag frame and
+  // sync poll, and stringifying everything (incl. photo-sticker data
+  // URLs) each time was a main source of phone jank. Flush on hide so
+  // nothing is lost when the tab closes.
+  const persistRef = useRef<{ trips: Trip[]; settings: UserSettings } | null>(null)
   useEffect(() => {
     if (!hydrated) return
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trips))
-      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
-      setStorageWarning(null)
-    } catch {
-      setStorageWarning('瀏覽器儲存空間不足，請刪除部分舊貼紙素材或改用較小圖片。')
+    persistRef.current = { trips, settings }
+    const flush = () => {
+      const pending = persistRef.current
+      if (!pending) return
+      persistRef.current = null
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(pending.trips))
+        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(pending.settings))
+        setStorageWarning(null)
+      } catch {
+        setStorageWarning('瀏覽器儲存空間不足，請刪除部分舊貼紙素材或改用較小圖片。')
+      }
+    }
+    const timer = window.setTimeout(flush, 400)
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flush)
     }
   }, [trips, settings, hydrated])
 

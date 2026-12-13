@@ -84,6 +84,23 @@ function useAutoEffect(enabled: boolean): BackgroundEffect {
   return effect
 }
 
+/**
+ * Phones get a lighter background: fewer particles (the dense desktop
+ * snow is 120-150 animated nodes, each with shadow/filter, which
+ * janks mobile GPUs). Desktop counts are unchanged.
+ */
+function useCompactBackground(): boolean {
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 1024px)')
+    const update = () => setCompact(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return compact
+}
+
 function SnowflakeGlyph({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
@@ -95,10 +112,10 @@ function SnowflakeGlyph({ size }: { size: number }) {
   )
 }
 
-function SnowLayer({ dense = false }: { dense?: boolean }) {
+function SnowLayer({ dense = false, compact = false }: { dense?: boolean; compact?: boolean }) {
   const flakes = useMemo(
     () =>
-      Array.from({ length: dense ? 150 : 120 }, (_, i) => {
+      Array.from({ length: compact ? (dense ? 56 : 44) : dense ? 150 : 120 }, (_, i) => {
         const glyph = i % 3 === 0
         return {
           left: seeded(i, 1) * 100,
@@ -111,7 +128,7 @@ function SnowLayer({ dense = false }: { dense?: boolean }) {
           spin: seeded(i, 7) * 360,
         }
       }),
-    [dense],
+    [dense, compact],
   )
   return (
     <>
@@ -140,17 +157,17 @@ function SnowLayer({ dense = false }: { dense?: boolean }) {
 }
 
 /** Shirakawa-go light-up: gassho houses with warm windows under dense snow. */
-function ShirakawaLayer() {
+function ShirakawaLayer({ compact = false }: { compact?: boolean }) {
   const bokeh = useMemo(
     () =>
-      Array.from({ length: 26 }, (_, i) => ({
+      Array.from({ length: compact ? 10 : 26 }, (_, i) => ({
         left: seeded(i, 51) * 100,
         bottom: seeded(i, 52) * 34,
         size: 5 + seeded(i, 53) * 15,
         duration: 3 + seeded(i, 54) * 4,
         delay: -seeded(i, 55) * 6,
       })),
-    [],
+    [compact],
   )
   const houses = [
     { x: 30, w: 150, h: 118 },
@@ -163,7 +180,7 @@ function ShirakawaLayer() {
   ]
   return (
     <>
-      <SnowLayer dense />
+      <SnowLayer dense compact={compact} />
       {bokeh.map((dot, i) => (
         <span
           key={i}
@@ -211,16 +228,16 @@ function ShirakawaLayer() {
   )
 }
 
-function RainLayer() {
+function RainLayer({ compact = false }: { compact?: boolean }) {
   const drops = useMemo(
     () =>
-      Array.from({ length: 46 }, (_, i) => ({
+      Array.from({ length: compact ? 24 : 46 }, (_, i) => ({
         left: seeded(i, 11) * 104,
         duration: 0.75 + seeded(i, 12) * 0.55,
         delay: -seeded(i, 13) * 1.4,
         opacity: 0.18 + seeded(i, 14) * 0.3,
       })),
-    [],
+    [compact],
   )
   return (
     <>
@@ -240,17 +257,17 @@ function RainLayer() {
   )
 }
 
-function SunLayer() {
+function SunLayer({ compact = false }: { compact?: boolean }) {
   const motes = useMemo(
     () =>
-      Array.from({ length: 18 }, (_, i) => ({
+      Array.from({ length: compact ? 8 : 18 }, (_, i) => ({
         left: seeded(i, 21) * 100,
         top: seeded(i, 22) * 100,
         size: 3 + seeded(i, 23) * 5,
         duration: 7 + seeded(i, 24) * 8,
         delay: -seeded(i, 25) * 12,
       })),
-    [],
+    [compact],
   )
   return (
     <>
@@ -307,27 +324,27 @@ function CloudShapes({ count, soft }: { count: number; soft?: boolean }) {
   )
 }
 
-function RainbowLayer() {
+function RainbowLayer({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <div className="weather-rainbow" />
-      <CloudShapes count={4} soft />
-      <SunLayer />
+      <CloudShapes count={compact ? 2 : 4} soft />
+      <SunLayer compact={compact} />
     </>
   )
 }
 
-function AuroraLayer() {
+function AuroraLayer({ compact = false }: { compact?: boolean }) {
   const stars = useMemo(
     () =>
-      Array.from({ length: 70 }, (_, i) => ({
+      Array.from({ length: compact ? 28 : 70 }, (_, i) => ({
         left: seeded(i, 41) * 100,
         top: seeded(i, 42) * 62,
         size: 1 + seeded(i, 43) * 2.2,
         duration: 2.2 + seeded(i, 44) * 3.4,
         delay: -seeded(i, 45) * 5,
       })),
-    [],
+    [compact],
   )
   return (
     <>
@@ -358,17 +375,25 @@ export function WeatherBackground() {
     ? settings.backgroundWeather
     : 'auto'
   const autoEffect = useAutoEffect(mode === 'auto')
+  const compact = useCompactBackground()
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    const update = () => setPaused(document.visibilityState !== 'visible')
+    update()
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
   const effect = resolveBackgroundEffect(mode, autoEffect)
   if (effect === 'off') return null
   return (
-    <div className={`weather-bg weather-bg-${effect}`} aria-hidden="true">
-      {effect === 'snowy' && <SnowLayer />}
-      {effect === 'rainy' && <RainLayer />}
-      {effect === 'sunny' && <SunLayer />}
-      {effect === 'cloudy' && <CloudShapes count={7} />}
-      {effect === 'rainbow' && <RainbowLayer />}
-      {effect === 'aurora' && <AuroraLayer />}
-      {effect === 'shirakawa' && <ShirakawaLayer />}
+    <div className={`weather-bg weather-bg-${effect} ${compact ? 'weather-bg-compact' : ''} ${paused ? 'weather-bg-paused' : ''}`} aria-hidden="true">
+      {effect === 'snowy' && <SnowLayer compact={compact} />}
+      {effect === 'rainy' && <RainLayer compact={compact} />}
+      {effect === 'sunny' && <SunLayer compact={compact} />}
+      {effect === 'cloudy' && <CloudShapes count={compact ? 4 : 7} />}
+      {effect === 'rainbow' && <RainbowLayer compact={compact} />}
+      {effect === 'aurora' && <AuroraLayer compact={compact} />}
+      {effect === 'shirakawa' && <ShirakawaLayer compact={compact} />}
     </div>
   )
 }

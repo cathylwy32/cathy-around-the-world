@@ -45,6 +45,8 @@
 
 - [x] 天氣動態背景（Cathy 要求落雪/陽光/彩虹，追加北極光）：全站 fixed 背景層（`components/WeatherBackground.tsx` + `lib/background-weather.ts`，純 CSS 粒子、pointer-events none、內容 z-index 之下唔擋貼紙/drawer/modal、prefers-reduced-motion 停動畫、print 隱藏）。效果：落雪（雪花飄落+左右搖）、陽光（暖色光暈+慢轉光線+漂浮光塵）、彩虹（柔和彩虹弧+雲+陽光）、落雨（斜雨絲）、多雲（飄雲）、北極光（深藍綠夜空漸變集中頂部、綠/紫光帶波動、閃爍星星；手動專屬）。模式存 settings localStorage（`backgroundWeather`，預設 auto）：auto 跟目前旅程目的地現時天氣（自訂天氣城市優先，否則行程 weather.location/標題城市推斷，推斷唔到或 API 失敗靜靜 fallback 陽光唔報錯；sunny→陽光、snowy→落雪、rainy→落雨、cloudy/overcast→多雲、WMO 80/81 陣雨→彩虹；15 分鐘刷新、背景 tab 唔 fetch）；手動可揀自動/陽光/落雪/彩虹/落雨/多雲/北極光/關閉，即刻生效。選擇器喺側欄底部（手機 drawer 都有）同工具箱「背景天氣動畫」卡，狀態同步。
 
+- [x] 手機版慢 + 貼紙亂（Cathy 回報）+ 手機入唔到啱連結：主因係白川鄉背景 150 粒雪+26 bokeh 連 drop-shadow/blur、手機 header/drawer/modal backdrop blur 全屏重繪、拖貼紙每 pointermove 全 app re-render + localStorage 全量 stringify、overlay ResizeObserver 跟 trip 變；貼紙 width 固定桌面 px 喺手機變半屏大兼飛出邊。修法：窄屏/coarse pointer 背景粒子減半以上（白川鄉雪 150→56、bokeh 26→10，桌面密度不變）、手機停 backdrop blur/粒子 filter、tab 隱藏暫停動畫、貼紙庫/素材/工作室圖片 lazy+async decoding+content-visibility、拖曳更新 rAF 合併、localStorage 持久化 debounce 400ms（hide/pagehide flush）、overlay 移除 ResizeObserver 改 height:100%；貼紙顯示 scale=clamp(屏闊/1100, 0.45, 1)（390px 約 72px）、left clamp 完全入畫面、拖曳/縮放/放置全部用顯示尺寸換算（控制掣手機加大觸控面積），儲存/同步數據不變、桌面顯示不變。PWA：manifest（Cathy 漫遊世界、品牌紅 theme、standalone）+ 192/512/maskable/apple icons（紅底紙飛機）+ iOS meta + 保守 service worker（/api 永遠 network、導航 network-first、靜態 cache-first）；手機首頁「加到手機主畫面」卡（Android beforeinstallprompt 一撳安裝、iOS 分享步驟、可關閉、已安裝唔再顯示，桌面隱藏）；首頁頂「繼續你嘅行程」捷徑直達目前旅程最後睇緊嗰日（last-day 存 localStorage）；分享面板加原生分享掣 + 複製 fallback（舊手機瀏覽器都複製到）。
+
 ## 尚待 Cathy 決定／未做
 
 - [ ] 是否 commit 並 push 上 GitHub（目前只留在本機 working tree）。

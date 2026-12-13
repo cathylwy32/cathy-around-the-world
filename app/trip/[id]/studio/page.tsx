@@ -132,7 +132,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
                     title={sticker.name}
                   >
                     <div className="studio-canvas-thumb">
-                      <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} />
+                      <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} loading="lazy" decoding="async" />
                     </div>
                     <span className="studio-canvas-name">{sticker.name}</span>
                     {!readOnly && (

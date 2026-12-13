@@ -55,6 +55,7 @@ body {
   top: 0;
   left: 0;
   width: 100%;
+  height: 100%;
   min-height: 100%;
   z-index: 35;
   pointer-events: none;
@@ -2024,3 +2025,105 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .app-shell:has(.weather-bg-aurora) .add-trip-tile h3 { color: var(--ink); }
 .app-shell:has(.weather-bg-shirakawa) .add-trip-tile p,
 .app-shell:has(.weather-bg-aurora) .add-trip-tile p { color: #6d7a77; }
+
+/* ---- Phone performance + sticker fit (Cathy: slow + stickers messy
+   on mobile). Desktop visuals are untouched: every rule below is
+   scoped to narrow/coarse screens or the compact background class. */
+.weather-bg-paused * { animation-play-state: paused !important; }
+.preset-sticker-item { content-visibility: auto; contain-intrinsic-size: 84px; }
+.studio-canvas-tile { content-visibility: auto; contain-intrinsic-size: 150px; }
+
+@media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) {
+  /* Backdrop blur over an animated background forces full-screen
+     repaints every frame on phone GPUs — use near-solid fills. */
+  .mobile-header { backdrop-filter: none; background: rgba(247, 248, 248, 0.97); }
+  .mobile-backdrop { backdrop-filter: none; }
+  .sticker-heart-button { backdrop-filter: none; background: rgba(255, 255, 255, 0.97); }
+  .sticker-drawer { backdrop-filter: none; background: rgba(255, 255, 255, 0.98); }
+  .modal-backdrop { backdrop-filter: none; }
+  .status-pill.light, .cover-icon-button { backdrop-filter: none; }
+
+  /* Expensive per-particle filters off; shapes/gradients stay. */
+  .weather-snowflake { box-shadow: none; will-change: auto; }
+  .weather-snowflake.glyph { filter: none; }
+  .weather-shirakawa-bokeh { filter: none; will-change: auto; }
+  .weather-cloud { filter: none; will-change: auto; }
+  .weather-raindrop, .weather-sun-mote { will-change: auto; }
+  .weather-aurora-band { filter: blur(14px); will-change: auto; }
+  .weather-aurora-star { box-shadow: none; }
+  .global-sticker img { filter: none; }
+  .studio-canvas-thumb img { filter: none; }
+
+  /* Village stays visible but shorter so it cannot crowd content. */
+  .weather-shirakawa-village { height: min(20vh, 160px); }
+
+  /* Bigger touch targets for sticker controls on phones. */
+  .global-sticker-controls { top: -46px; padding: 5px; }
+  .global-sticker-controls button { width: 34px; height: 34px; }
+  .global-resize-handle { width: 34px; height: 34px; right: -14px; bottom: -14px; }
+}
+
+@media (max-width: 720px) {
+  /* Studio canvas: tidy 3-across grid on phones instead of 2 big tiles. */
+  .studio-canvas { padding: 14px; }
+  .studio-canvas-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .studio-canvas-tile { padding: 10px 6px 8px; }
+  .studio-instructions { min-height: 0; }
+  .preset-sticker-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+}
+
+/* Home shortcuts: continue-trip (all screens, first thing on home) +
+   install card (phones only, desktop stays clean) */
+.continue-trip-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid #f3c2cd;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #fff0f3, #ffffff 65%);
+  box-shadow: 0 10px 26px rgba(188, 0, 45, 0.10);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.continue-trip-card:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(188, 0, 45, 0.14); }
+.continue-trip-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: var(--red);
+  color: #fff;
+}
+.continue-trip-copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.continue-trip-copy small { color: var(--red); font-size: 10px; font-weight: 700; letter-spacing: 0.14em; }
+.continue-trip-copy strong { font-size: 17px; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.continue-trip-copy span { font-size: 11px; color: #8d9793; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.continue-trip-arrow { flex: none; color: var(--red); }
+
+.install-app-card { display: none; }
+@media (max-width: 720px) {
+  .install-app-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px dashed rgba(188, 0, 45, 0.45);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.96);
+  }
+  .install-app-copy { flex: 1; min-width: 0; }
+  .install-app-copy strong { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+  .install-app-copy p { margin-top: 4px; font-size: 11px; line-height: 1.6; color: #7a8581; }
+  .install-share-icon { vertical-align: -2px; margin: 0 2px; color: var(--red); }
+  .install-app-button { flex: none; min-height: 42px; padding: 10px 18px; }
+  .install-app-dismiss { flex: none; align-self: flex-start; }
+  .continue-trip-card { padding: 14px 16px; }
+  .continue-trip-copy strong { font-size: 16px; }
+}

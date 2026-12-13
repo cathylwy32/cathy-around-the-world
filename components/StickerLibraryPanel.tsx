@@ -3,7 +3,7 @@
 import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
-import { placementFromClientPoint, readStickerImage, stickerPageKeyMatches } from '@/lib/sticker-utils'
+import { placementFromClientPoint, readStickerImage, stickerDisplayScale, stickerPageKeyMatches } from '@/lib/sticker-utils'
 import { isSharedReadOnly } from '@/lib/shared-trip'
 import { stickerImageSrc } from '@/lib/shared-sync'
 import { PhotoStickerMaker, type MadePhotoSticker } from './PhotoStickerMaker'
@@ -70,14 +70,19 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
     const offsetY = jitter ? Math.round((Math.random() - 0.5) * 110) : offset
     // Stick near the centre of what the user is currently looking at,
     // in document coordinates so it stays with that part of the page.
+    const pageWidth = document.documentElement.clientWidth || window.innerWidth
+    const displayScale = stickerDisplayScale(pageWidth)
     const placement = placementFromClientPoint({
       clientX: window.innerWidth / 2 + offset,
       clientY: window.innerHeight / 2 + offsetY,
       scrollX: window.scrollX,
       scrollY: window.scrollY,
-      pageWidth: document.documentElement.clientWidth || window.innerWidth,
-      width: data.width,
-      height: data.height,
+      pageWidth,
+      // Centre/clamp by the size it will actually render at on this
+      // screen; stored width stays the desktop value.
+      width: data.width * displayScale,
+      height: data.height * displayScale,
+      clampInside: displayScale < 1,
     })
     const createdId = addSticker(trip.id, {
       src: data.src,
@@ -188,7 +193,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
                 onClick={() => placePreset(presetSticker)}
                 title={`貼「${presetSticker.name}」到此頁`}
               >
-                <img src={presetSticker.src} alt={presetSticker.name} draggable={false} loading="lazy" />
+                <img src={presetSticker.src} alt={presetSticker.name} draggable={false} loading="lazy" decoding="async" />
                 <span>{presetSticker.name}</span>
                 {addedAssetId === presetSticker.id && (
                   <em className="preset-sticker-added"><Check size={11} />已貼上</em>
@@ -258,7 +263,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
               }}
               title="拖曳到畫面任意位置，或按右方加入"
             >
-              <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} />
+              <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} loading="lazy" decoding="async" />
               <span title={sticker.name}>{sticker.name}</span>
               {!readOnly && (
                 <>
@@ -319,7 +324,7 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
           <div className="placed-stickers-list">
             {placed.map((sticker) => (
               <div key={sticker.id} className={`placed-sticker-chip ${sticker.locked ? 'is-locked' : ''}`}>
-                <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} onClick={() => setSelectedStickerId(sticker.id)} />
+                <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} loading="lazy" decoding="async" onClick={() => setSelectedStickerId(sticker.id)} />
                 <button
                   type="button"
                   className="chip-name"

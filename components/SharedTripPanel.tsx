@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Cloud, Copy, Eye, Link2, Lock, RotateCcw, UserX, UsersRound, X } from 'lucide-react'
+import { Check, Cloud, Copy, Eye, Link2, Lock, RotateCcw, Share2, UserX, UsersRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTrips } from '@/lib/store'
 import {
@@ -62,11 +62,36 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(link)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
     } catch {
-      setError('未能自動複製，請手動複製上方連結。')
+      // Older mobile browsers / non-secure contexts: textarea fallback.
+      const textarea = document.createElement('textarea')
+      textarea.value = link
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      const ok = document.execCommand('copy')
+      textarea.remove()
+      if (!ok) {
+        setError('未能自動複製，請長按上方連結手動複製。')
+        return
+      }
     }
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1800)
+  }
+
+  const shareLink = async () => {
+    // Native share sheet on phones (WhatsApp etc.); copy as fallback.
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: trip.title, text: `一齊 plan「${trip.title}」`, url: link })
+        return
+      } catch {
+        /* user cancelled or share failed: fall through to copy */
+      }
+    }
+    await copyLink()
   }
 
   const toggleViewOnly = async () => {
@@ -188,7 +213,10 @@ export function SharedTripPanel({ trip, compact = false }: { trip: Trip; compact
       <div className="share-link-box">
         <Link2 size={17} />
         <span>{link}</span>
-        <button type="button" onClick={copyLink} aria-label="複製邀請連結">
+        <button type="button" onClick={shareLink} aria-label="分享邀請連結" title="分享邀請連結">
+          <Share2 size={16} />
+        </button>
+        <button type="button" onClick={copyLink} aria-label="複製邀請連結" title="複製邀請連結">
           {copied ? <Check size={16} /> : <Copy size={16} />}
         </button>
       </div>

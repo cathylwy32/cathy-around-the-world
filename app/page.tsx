@@ -7,12 +7,15 @@ import { TripCard } from '@/components/TripCard'
 import { CountdownCard } from '@/components/CountdownCard'
 import { EditableNote } from '@/components/EditableNote'
 import { useTrips } from '@/lib/store'
+import { ContinueTripShortcut, InstallAppCard } from '@/components/PwaHome'
 
 export default function DashboardPage() {
   const { trips, addTrip, deleteTrip } = useTrips()
   const [modalOpen, setModalOpen] = useState(false)
   const totalPlanned = trips.reduce((sum, trip) => sum + trip.dailyItinerary.reduce((daySum, day) => daySum + day.activities.length, 0), 0)
   return <div className="page-wrap">
+    <ContinueTripShortcut />
+    <InstallAppCard />
     <header className="page-header"><div><span className="eyebrow">CATHY 漫遊世界</span><h1>我的旅程</h1><p>開始規劃你的下一趟旅行，讓每一站都有被記住的理由。</p></div><div className="header-actions"><button className="button primary" onClick={() => setModalOpen(true)}><Plus size={17} />新增旅程</button></div></header>
     <section className="dashboard-banner"><div className="banner-content"><span className="eyebrow">A LITTLE NOTE FOR YOU</span><EditableNote /><EditableNote storageKey="cathy-world-subnote-v1" defaultValue="把想去的地方寫下來，剩下的交給旅途發生。" className="editable-note-sub" /></div><div className="banner-note"><Sparkles size={18} /><span>目前有 <b>{trips.length}</b> 趟旅程 · <b>{totalPlanned}</b> 個行程節點</span></div></section>
     <CountdownCard />

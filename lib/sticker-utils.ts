@@ -19,6 +19,41 @@ export const clampStickerRatio = (ratio: number, width: number, pageWidth: numbe
   return Math.min(max, Math.max(min, ratio))
 }
 
+/**
+ * Display scale for placed stickers. Stored width/height are desktop
+ * pixels (a preset is ~160px); on a phone that same sticker would cover
+ * almost half the screen and stickers placed apart on desktop pile up.
+ * Scale down proportionally below a 1100px page width (390px phone ->
+ * 0.45, so 160px shows as ~72px); desktop at/above 1100px is unchanged.
+ * Stored data never changes, so friends syncing the same trip each see
+ * a size that fits their own screen.
+ */
+export const STICKER_REFERENCE_WIDTH = 1100
+export function stickerDisplayScale(pageWidth: number): number {
+  if (!Number.isFinite(pageWidth) || pageWidth <= 0) return 1
+  return Math.min(1, Math.max(0.45, pageWidth / STICKER_REFERENCE_WIDTH))
+}
+
+/**
+ * Rendered left edge (px) for a sticker at a given page width. On
+ * scaled-down screens the sticker is clamped fully inside the page so
+ * a desktop edge placement cannot fly off a phone screen; at desktop
+ * scale the stored position is returned untouched (journal bleed and
+ * all), preserving the exact desktop layout.
+ */
+export function stickerDisplayLeftPx(
+  sticker: Pick<Sticker, 'x' | 'xRatio' | 'width'>,
+  pageWidth: number,
+): number {
+  const safePageWidth = Math.max(1, pageWidth)
+  const rawLeft = stickerLeftPx(sticker, safePageWidth)
+  const scale = stickerDisplayScale(safePageWidth)
+  if (scale >= 1) return rawLeft
+  const displayWidth = Math.max(1, sticker.width * scale)
+  const maxLeft = Math.max(2, safePageWidth - displayWidth - 2)
+  return Math.min(maxLeft, Math.max(2, rawLeft))
+}
+
 export function isLegacySticker(sticker: Sticker): boolean {
   return sticker.kind !== 'library' && (sticker.coordinateSpace !== 'document' || typeof sticker.xRatio !== 'number' || !Number.isFinite(sticker.xRatio))
 }
@@ -49,10 +84,15 @@ export function placementFromClientPoint(options: {
   pageWidth: number
   width: number
   height: number
+  /** Keep the whole sticker inside the page (narrow screens). */
+  clampInside?: boolean
 }): { x: number; xRatio: number; y: number } {
   const pageWidth = Math.max(1, options.pageWidth)
-  const leftPx = options.clientX + options.scrollX - options.width / 2
-  const xRatio = clampStickerRatio(leftPx / pageWidth, options.width, pageWidth)
+  const centredLeft = options.clientX + options.scrollX - options.width / 2
+  const leftPx = options.clampInside
+    ? Math.min(Math.max(2, pageWidth - options.width - 2), Math.max(2, centredLeft))
+    : centredLeft
+  const xRatio = options.clampInside ? leftPx / pageWidth : clampStickerRatio(leftPx / pageWidth, options.width, pageWidth)
   return {
     x: Math.round(xRatio * pageWidth),
     xRatio,

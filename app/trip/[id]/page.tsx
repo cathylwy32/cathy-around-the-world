@@ -37,6 +37,13 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
   // day shows only its own stickers.
   useEffect(() => {
     setCurrentTripDay({ tripId: params.id, day: selectedDay })
+    // Remember the last day viewed so the home shortcut (and the
+    // installed app) returns straight to it.
+    try {
+      window.localStorage.setItem(`cathy-world-last-day-${params.id}`, String(selectedDay))
+    } catch {
+      /* ignore */
+    }
   }, [params.id, selectedDay, setCurrentTripDay])
 
   // Clamp to a real day once the itinerary is known (bad ?day= value).
