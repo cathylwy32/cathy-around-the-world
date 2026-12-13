@@ -6,6 +6,9 @@ import { defaultSettings } from './settings'
 import { MAX_INLINE_STICKER_SRC, isNameInRemovedList, mergeRemoteTrip, sharedTripFingerprint } from './shared-trip'
 import { SharedSyncError, dataUrlToBlob, deleteSharedFile, fetchSharedTrip, getDisplayName, pushSharedTrip, uploadSharedPdf, uploadSharedStickerImage, type SharedRecordResponse } from './shared-sync'
 import { stickerPageKeyMatches, tripDayPageKey } from './sticker-utils'
+import { useDeviceSync, type DeviceSyncUi } from './use-device-sync'
+import { deleteDeviceFile, loadDeviceMeta } from './device-sync-client'
+import type { DeviceSyncPayload } from './device-sync'
 import { Activity, ChecklistItem, DailyPlan, Reservation, ShoppingItem, Sticker, Trip, TripMember, UserSettings } from './types'
 
 const STORAGE_KEY = 'japantrip-trips-v1'
@@ -57,6 +60,7 @@ type TripContextValue = {
   currentTripDay: { tripId: string; day: number } | null; setCurrentTripDay: (value: { tripId: string; day: number } | null) => void
   storageWarning: string | null
   sharedStatus: Record<string, { state: 'synced' | 'syncing' | 'error' | 'readonly'; message: string }>
+  deviceSync: DeviceSyncUi
   sharedNotice: string | null
   importSharedTrip: (record: SharedRecordResponse, role: 'editor' | 'viewer') => string
   addTrip: (input: Pick<Trip, 'title' | 'startDate' | 'endDate' | 'coverImage'>) => Trip; updateTrip: (id: string, patch: Partial<Trip>) => void; deleteTrip: (id: string) => void; getTrip: (id: string) => Trip | undefined
@@ -116,6 +120,37 @@ export function TripProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pagehide', flush)
     }
   }, [trips, settings, hydrated])
+
+  // ---- Personal device sync (phone <-> computer) --------------------
+  const applyDevicePayload = (payload: DeviceSyncPayload, options: { setActive: boolean }) => {
+    setTrips((current) =>
+      payload.trips.map((remote) => {
+        const local = current.find((trip) => trip.id === remote.id)
+        if (!local) return withDefaults({ ...remote })
+        const merged = mergeRemoteTrip(local, remote)
+        // Adopt the friend-share link from the other device when this
+        // device does not have it yet (as editor; owner secret never syncs).
+        if (!merged.sharedToken && remote.sharedToken) {
+          merged.sharedToken = remote.sharedToken
+          merged.sharedRole = remote.sharedRole
+          merged.sharedViewOnly = remote.sharedViewOnly
+          merged.sharedVersion = undefined
+        }
+        return merged
+      }),
+    )
+    if (options.setActive && payload.trips.some((trip) => trip.id === payload.activeTripId)) {
+      setSettings((current) => ({ ...current, activeTripId: payload.activeTripId }))
+    }
+  }
+  const deviceSync = useDeviceSync({
+    hydrated,
+    trips,
+    activeTripId: settings.activeTripId,
+    applyRemoteTrips: applyDevicePayload,
+    patchTrip: (tripId, fn) =>
+      setTrips((current) => current.map((trip) => (trip.id === tripId ? fn(trip) : trip))),
+  })
 
   const [sharedStatus, setSharedStatus] = useState<TripContextValue['sharedStatus']>({})
   const [sharedNotice, setSharedNotice] = useState<string | null>(null)
@@ -417,7 +452,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
     const editNested = (tripId: string, fn: (trip: Trip) => Trip) => setTrips((current) => current.map((trip) => trip.id === tripId ? fn(trip) : trip))
     return {
       trips, settings, updateSettings: (patch) => setSettings((current) => ({ ...current, ...patch })), resetSettings: () => setSettings(defaultSettings), updateTrip, getTrip: (id) => trips.find((trip) => trip.id === id),
-      stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, currentTripDay, setCurrentTripDay, storageWarning, sharedStatus, sharedNotice,
+      stickerEditOpen, setStickerEditOpen, selectedStickerId, setSelectedStickerId, studioTargetPage, setStudioTargetPage, currentTripDay, setCurrentTripDay, storageWarning, sharedStatus, sharedNotice, deviceSync,
       importSharedTrip: (record, role) => {
         const existing = trips.find((trip) => trip.sharedToken === record.token)
         if (existing) {
@@ -469,11 +504,28 @@ export function TripProvider({ children }: { children: ReactNode }) {
             !trip.stickers.some((item) => item.id !== stickerId && item.cloudFileId === target.cloudFileId)) {
           void deleteSharedFile(trip, target.cloudFileId)
         }
+        if (trip && target?.deviceCloudFileId &&
+            !trip.stickers.some((item) => item.id !== stickerId && item.deviceCloudFileId === target.deviceCloudFileId)) {
+          const meta = loadDeviceMeta()
+          if (meta.token && meta.secret) {
+            void deleteDeviceFile({ token: meta.token, secret: meta.secret }, target.deviceCloudFileId)
+          }
+        }
       },
       setStickersLockedForPage: (tripId, pageKey, locked) => editNested(tripId, (trip) => ({ ...trip, stickers: trip.stickers.map((item) => item.kind !== 'library' && stickerPageKeyMatches(item.pageKey, pageKey) ? { ...item, locked } : item) })),
       addReservation: (tripId, reservation) => editNested(tripId, (trip) => ({ ...trip, reservations: [...trip.reservations, { ...reservation, id: makeUniqueId('reservation'), createdAt: new Date().toISOString() }] })),
       updateReservation: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, reservations: trip.reservations.map((item) => item.id === id ? { ...item, ...patch } : item) })),
-      deleteReservation: (tripId, id) => editNested(tripId, (trip) => ({ ...trip, reservations: trip.reservations.filter((item) => item.id !== id) })),
+      deleteReservation: (tripId, id) => {
+        const trip = trips.find((item) => item.id === tripId)
+        const target = trip?.reservations.find((item) => item.id === id)
+        editNested(tripId, (item) => ({ ...item, reservations: item.reservations.filter((entry) => entry.id !== id) }))
+        if (target?.deviceFileId) {
+          const meta = loadDeviceMeta()
+          if (meta.token && meta.secret) {
+            void deleteDeviceFile({ token: meta.token, secret: meta.secret }, target.deviceFileId)
+          }
+        }
+      },
       addShopping: (tripId, item) => editNested(tripId, (trip) => ({ ...trip, shopping: [...trip.shopping, { ...item, id: makeUniqueId('shopping') }] })),
       updateShopping: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, shopping: trip.shopping.map((item) => item.id === id ? { ...item, ...patch } : item) })),
       deleteShopping: (tripId, id) => editNested(tripId, (trip) => ({ ...trip, shopping: trip.shopping.filter((item) => item.id !== id) })),
@@ -481,7 +533,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
       updateMember: (tripId, id, patch) => editNested(tripId, (trip) => ({ ...trip, members: trip.members.map((member) => member.id === id ? { ...member, ...patch } : member) })),
       removeMember: (tripId, id) => editNested(tripId, (trip) => ({ ...trip, members: trip.members.filter((member) => member.id !== id) })),
     }
-  }, [trips, settings, stickerEditOpen, selectedStickerId, studioTargetPage, currentTripDay, storageWarning, sharedStatus, sharedNotice])
+  }, [trips, settings, stickerEditOpen, selectedStickerId, studioTargetPage, currentTripDay, storageWarning, sharedStatus, sharedNotice, deviceSync])
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>
 }
 export function useTrips() { const context = useContext(TripContext); if (!context) throw new Error('useTrips must be used inside TripProvider'); return context }

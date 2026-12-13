@@ -94,6 +94,19 @@ docker run --rm -p 3000:3000 cathy-around-the-world
   天氣自訂城市按旅程保存在 `cathy-world-weather-city-<tripId>`；
   匯率幣別選擇在 `cathy-world-fx-selection-v1`。
 - 未分享的旅程**只存在該瀏覽器／裝置**：清除瀏覽器資料會遺失。
+- **手機電腦自動同步（裝置同步）**：「分享與角色」頁或者「旅行工具」頁
+  開啟後產生同步連結（`/sync/<token>#<secret>`）同同步碼，喺另一部機開
+  連結或貼碼即連結，全部個人行程（行程、預算、清單、購物、預約連 PDF、
+  貼紙連手機/電腦分開位置）自動雙向同步：本機改動 debounce 上傳、8 秒
+  poll 拉取、version 衝突合併兩邊。連結新裝置時以 trip id 合併（較新
+  stamp 勝出、本機獨有行程保留、刪除用 tombstone 同步，唔會彈返出嚟）。
+  雲端副本存 private Blob `device-sync/<token>.json`（本機 fallback
+  `.data/device-sync/`），server 只存 secret hash；檔案存
+  `shared-files/<deviceToken>/`。同步碼等於鎖匙唔好外洩；可重新產生
+  同步碼（舊碼即刻失效）、呢部機取消連結、或者停止同步（刪雲端副本，
+  本機行程保留）。已分享俾朋友嘅行程會帶埋分享 token 去另一部機以
+  editor 身份加入（owner secret 永遠唔同步，主人操作留喺開分享嗰部機），
+  已喺朋友雲端嘅 PDF/貼紙圖唔會重複上傳。
 - 已雲端分享的旅程會另存一份到 private Vercel Blob（`shared/<token>.json`，
   需要 `BLOB_READ_WRITE_TOKEN`；本機開發無 token 時改存 `.data/shared/`）。
   同步內容包括行程、預算、購物、檢查清單、預約（連 PDF）、貼紙與成員；

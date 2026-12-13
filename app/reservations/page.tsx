@@ -4,6 +4,7 @@ import { ClipboardList, Download, FileText, Pencil, Plus, Trash2, Upload, X } fr
 import { useEffect, useMemo, useState } from 'react'
 import { TripPicker } from '@/components/TripPicker'
 import { deleteSharedPdf, sharedPdfUrl, uploadSharedPdf } from '@/lib/shared-sync'
+import { deviceFileUrl } from '@/lib/device-sync-client'
 import { useTrips } from '@/lib/store'
 import { Reservation, ReservationType } from '@/lib/types'
 
@@ -185,7 +186,8 @@ export default function ReservationsPage() {
   const fileUrlOf = (item: Reservation) =>
     isShared && item.fileId && trip.sharedToken
       ? sharedPdfUrl(trip.sharedToken, item.fileId)
-      : item.fileDataUrl
+      : item.fileDataUrl ||
+        (item.deviceFileId ? deviceFileUrl(item.deviceFileId) : undefined)
 
   return (
     <div className="page-wrap">

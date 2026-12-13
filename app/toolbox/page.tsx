@@ -3,6 +3,7 @@
 import { ArrowUpDown, Check, Info, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TripPicker } from '@/components/TripPicker'
+import { DeviceSyncPanel } from '@/components/DeviceSyncPanel'
 import { BackgroundWeatherPicker } from '@/components/WeatherBackground'
 import { CURRENCIES, currencyLabel, formatFxAmount, formatFxNumber, isCurrencyCode, type CurrencyCode } from '@/lib/fx'
 import { useTrips } from '@/lib/store'
@@ -135,6 +136,7 @@ export default function ToolboxPage() {
         <div className="header-actions"><TripPicker label="旅程" /></div>
       </header>
       <div className="toolbox-grid">
+        <DeviceSyncPanel />
         <section className="panel">
           <div className="panel-heading">
             <div><h2>出發前檢查清單</h2><p>{trip.title} · 給未來的自己一個安心的提醒</p></div>

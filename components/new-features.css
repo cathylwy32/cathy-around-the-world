@@ -2423,3 +2423,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .trip-scene-train, .trip-scene-train > img { animation: none !important; }
   .trip-scene-train { transform: translateX(52%); }
 }
+
+
+/* Personal device sync panel + link landing */
+.device-sync-panel .device-sync-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.device-sync-code { margin-top: 8px; font-size: 11px; word-break: break-all; }
+.device-sync-landing { max-width: 520px; margin: 60px auto; text-align: center; display: grid; gap: 12px; justify-items: center; }
+.device-sync-landing h1 { font-size: 22px; }
+.device-sync-landing p { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.device-sync-landing a { color: var(--red); font-weight: 700; }

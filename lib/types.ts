@@ -6,9 +6,9 @@ export type DailyPlan = { day: number; date: string; weather: Weather; activitie
 export type ChecklistItem = { id: string; item: string; completed: boolean }
 /** Per-device placed-sticker layout (stored units, before display scale). */
 export type StickerDeviceLayout = { xRatio: number; y: number; width: number; height: number }
-export type Sticker = { id: string; src: string; name: string; x: number; y: number; width: number; height: number; rotation: number; zIndex: number; coordinateSpace?: 'document' | 'viewport'; xRatio?: number; kind?: 'library' | 'placed'; pageKey?: string; locked?: boolean; cloudFileId?: string; positions?: { mobile?: StickerDeviceLayout; desktop?: StickerDeviceLayout } }
+export type Sticker = { id: string; src: string; name: string; x: number; y: number; width: number; height: number; rotation: number; zIndex: number; coordinateSpace?: 'document' | 'viewport'; xRatio?: number; kind?: 'library' | 'placed'; pageKey?: string; locked?: boolean; cloudFileId?: string; deviceCloudFileId?: string; positions?: { mobile?: StickerDeviceLayout; desktop?: StickerDeviceLayout } }
 export type ReservationType = 'Boarding pass' | 'Flight' | 'Hotel' | 'Car rental' | 'Train' | 'Restaurant' | 'Attraction' | 'Other'
-export type Reservation = { id: string; type: ReservationType; date: string; note: string; fileName?: string; fileDataUrl?: string; fileId?: string; fileSize?: number; createdAt: string }
+export type Reservation = { id: string; type: ReservationType; date: string; note: string; fileName?: string; fileDataUrl?: string; fileId?: string; deviceFileId?: string; fileSize?: number; createdAt: string }
 export type ShoppingItem = { id: string; name: string; quantity: number; purchased: boolean }
 export type MemberRole = 'planner' | 'companion'
 export type TripMember = { id: string; name: string; email: string; role: MemberRole; status: 'owner' | 'invited' | 'joined'; joinedAt?: string; lastSeen?: string }

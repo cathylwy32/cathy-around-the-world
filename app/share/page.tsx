@@ -2,6 +2,7 @@
 
 import { UserRound, UsersRound } from 'lucide-react'
 import { SharedTripPanel } from '@/components/SharedTripPanel'
+import { DeviceSyncPanel } from '@/components/DeviceSyncPanel'
 import { TripPicker } from '@/components/TripPicker'
 import { useTrips } from '@/lib/store'
 
@@ -25,6 +26,7 @@ export default function SharePage() {
           </span>
         </div>
       </header>
+      <DeviceSyncPanel />
       <div className="share-grid">
         <SharedTripPanel trip={trip} />
         <section className="panel">

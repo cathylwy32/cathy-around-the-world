@@ -1,4 +1,5 @@
 import { sanitizeTripForShare } from './shared-trip'
+import { deviceFileUrl } from './device-sync-client'
 import type { Sticker, Trip } from './types'
 
 /** Client helpers for cloud-shared trips (invite link, no login). */
@@ -150,12 +151,14 @@ export const sharedPdfUrl = sharedFileUrl
  */
 export function stickerImageSrc(
   trip: Pick<Trip, 'sharedToken'>,
-  sticker: Pick<Sticker, 'src' | 'cloudFileId'>,
+  sticker: Pick<Sticker, 'src' | 'cloudFileId' | 'deviceCloudFileId'>,
 ): string {
   if (sticker.src) return sticker.src
   if (sticker.cloudFileId && trip.sharedToken) {
     return sharedFileUrl(trip.sharedToken, sticker.cloudFileId)
   }
+  // Image uploaded by the owner's other device via device sync.
+  if (sticker.deviceCloudFileId) return deviceFileUrl(sticker.deviceCloudFileId)
   return ''
 }
 
