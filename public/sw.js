@@ -4,8 +4,8 @@
    - navigations: network first, cached home only as offline fallback
    - hashed static assets + sticker/icon images: cache first (immutable
      or versioned by the cache name below; bump it to purge) */
-const CACHE = 'cathy-world-v1'
-const PRECACHE = ['/', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png']
+const CACHE = 'cathy-world-v2'
+const PRECACHE = ['/', '/icons/icon-192-v2.png', '/icons/icon-512-v2.png', '/icons/apple-touch-icon-v2.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
