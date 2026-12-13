@@ -47,6 +47,8 @@
 
 - [x] 手機版慢 + 貼紙亂（Cathy 回報）+ 手機入唔到啱連結：主因係白川鄉背景 150 粒雪+26 bokeh 連 drop-shadow/blur、手機 header/drawer/modal backdrop blur 全屏重繪、拖貼紙每 pointermove 全 app re-render + localStorage 全量 stringify、overlay ResizeObserver 跟 trip 變；貼紙 width 固定桌面 px 喺手機變半屏大兼飛出邊。修法：窄屏/coarse pointer 背景粒子減半以上（白川鄉雪 150→56、bokeh 26→10，桌面密度不變）、手機停 backdrop blur/粒子 filter、tab 隱藏暫停動畫、貼紙庫/素材/工作室圖片 lazy+async decoding+content-visibility、拖曳更新 rAF 合併、localStorage 持久化 debounce 400ms（hide/pagehide flush）、overlay 移除 ResizeObserver 改 height:100%；貼紙顯示 scale=clamp(屏闊/1100, 0.45, 1)（390px 約 72px）、left clamp 完全入畫面、拖曳/縮放/放置全部用顯示尺寸換算（控制掣手機加大觸控面積），儲存/同步數據不變、桌面顯示不變。PWA：manifest（Cathy 漫遊世界、品牌紅 theme、standalone）+ 192/512/maskable/apple icons（紅底紙飛機）+ iOS meta + 保守 service worker（/api 永遠 network、導航 network-first、靜態 cache-first）；手機首頁「加到手機主畫面」卡（Android beforeinstallprompt 一撳安裝、iOS 分享步驟、可關閉、已安裝唔再顯示，桌面隱藏）；首頁頂「繼續你嘅行程」捷徑直達目前旅程最後睇緊嗰日（last-day 存 localStorage）；分享面板加原生分享掣 + 複製 fallback（舊手機瀏覽器都複製到）。
 
+- [x] 會郁嘅旅行手帖插畫（Cathy 俾參考截圖要求網頁入面有動畫，原創設計用返名古屋+白川鄉點燈主題，唔抄截圖構圖）：`components/AnimatedTripScene.tsx` 純 SVG+CSS 場景（飛機沿虛線軌跡循環飛+上下搖、太陽光線慢轉、3 朵雲飄移、雪頂合掌屋暖黃窗燈閃爍、綠色山丘+雪地、紅色火車底部駛過、雪花飄落；全部 transform/opacity、pointer-events none、prefers-reduced-motion 停動畫兼靜態構圖、手機雪花減半）。首頁「繼續你嘅行程」捷徑升級做旅行手帖主卡（`components/TripHero.tsx` + `lib/trip-hero.ts`）：動畫場景+旅程名+真實日期範圍（星期幾+天數夜數）+黃色倒數卡（startDate 真計：X 天後出發/今日出發/Day N 旅途中/已完成）+標籤 chips 按資料生成（行程/預約提及白川鄉點燈先出該 chip、已分享或有朋友加入先出「朋友一齊 plan」、天數、已 plan 行程數，上限 4 個唔寫死錯資料）；成卡一撳直達最後睇緊嗰日，安裝卡/新增旅程/編輯筆記/自訂倒數入口全部保留。行程頁頂加 compact 動畫橫額（旅程名+日期+倒數，唔遮操作掣）。手機主卡倒數卡改橫排全闊、文字唔溢出。驗證：tsc+build 通過、倒數/chips unit test 全 PASS（未來 40 日/今日/旅途中 Day 2/已完成/壞日期、名古屋白川鄉 chips、無資料唔出假 chip）、本機 production smoke 首頁/行程頁/工具箱 200 且 HTML 有 hero/scene/banner。
+
 ## 尚待 Cathy 決定／未做
 
 - [ ] 是否 commit 並 push 上 GitHub（目前只留在本機 working tree）。

@@ -2127,3 +2127,200 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .continue-trip-card { padding: 14px 16px; }
   .continue-trip-copy strong { font-size: 16px; }
 }
+
+/* Animated travel-journal scene + hero card (home) + banner (trip page).
+   Original SVG illustration; transform/opacity animation only. */
+.trip-scene { display: block; width: 100%; height: 100%; pointer-events: none; }
+.scene-sun-rays { transform-box: fill-box; transform-origin: center; animation: scene-spin 46s linear infinite; }
+@keyframes scene-spin { to { transform: rotate(360deg); } }
+.scene-cloud { animation: scene-cloud-drift 11s ease-in-out infinite alternate; will-change: transform; }
+.scene-cloud-b { animation-duration: 15s; animation-delay: -6s; }
+.scene-cloud-c { animation-duration: 13s; animation-delay: -3s; }
+@keyframes scene-cloud-drift {
+  from { transform: translateX(-16px); }
+  to { transform: translateX(20px); }
+}
+.scene-route { animation: scene-route-dash 2.6s linear infinite; }
+@keyframes scene-route-dash { to { stroke-dashoffset: -34; } }
+.scene-plane { animation: scene-plane-fly 17s linear infinite; will-change: transform; }
+@keyframes scene-plane-fly {
+  0% { transform: translate(-150px, 96px); }
+  35% { transform: translate(240px, 52px); }
+  65% { transform: translate(520px, 78px); }
+  100% { transform: translate(880px, 40px); }
+}
+.scene-plane-bob { animation: scene-plane-bob 2.8s ease-in-out infinite alternate; }
+@keyframes scene-plane-bob {
+  from { transform: translateY(-5px) rotate(-2deg); }
+  to { transform: translateY(6px) rotate(2deg); }
+}
+.scene-window { animation: scene-window-flicker 3.8s ease-in-out infinite; }
+.scene-window-b { animation-delay: -1.4s; }
+.scene-window-c { animation-delay: -2.6s; }
+@keyframes scene-window-flicker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+.scene-train { animation: scene-train-cross 21s linear infinite; will-change: transform; }
+@keyframes scene-train-cross {
+  from { transform: translateX(-400px); }
+  to { transform: translateX(840px); }
+}
+.scene-snow { animation-name: scene-snow-fall; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
+@keyframes scene-snow-fall {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--scene-sway, 16px), 195px, 0); }
+  100% { transform: translate3d(calc(var(--scene-sway, 16px) * -0.6), 392px, 0); }
+}
+
+.trip-hero-card {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 2.5px solid #26303a;
+  border-radius: 26px;
+  background: #fffdf7;
+  box-shadow: 0 14px 34px rgba(38, 48, 58, 0.14);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.trip-hero-card:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(38, 48, 58, 0.18); }
+.trip-hero-scene { display: block; aspect-ratio: 800 / 300; overflow: hidden; border-bottom: 2.5px solid #26303a; }
+.trip-hero-body {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 18px 20px 20px;
+}
+.trip-hero-main { display: grid; gap: 5px; flex: 1; min-width: 0; align-content: start; }
+.trip-hero-main small { color: var(--red); font-size: 10px; font-weight: 800; letter-spacing: 0.16em; }
+.trip-hero-main strong {
+  font-size: clamp(21px, 3.4vw, 30px);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.trip-hero-dates { font-size: 13px; font-weight: 600; color: #5d6a66; }
+.trip-hero-detail {
+  font-size: 12px;
+  color: #8d9793;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trip-hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.trip-hero-chip {
+  padding: 6px 13px;
+  border: 2px solid #26303a;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.trip-hero-countdown {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  flex: none;
+  width: 148px;
+  padding: 14px 12px;
+  border: 2.5px solid #26303a;
+  border-radius: 20px;
+  background: #ffd34d;
+  color: #26303a;
+  text-align: center;
+}
+.trip-hero-countdown strong { font-size: 40px; line-height: 1.05; letter-spacing: -0.04em; }
+.trip-hero-countdown > span { font-size: 12px; font-weight: 700; }
+.trip-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border: 2px solid #26303a;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.trip-scene-banner {
+  position: relative;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 2.5px solid #26303a;
+  border-radius: 22px;
+  box-shadow: 0 10px 26px rgba(38, 48, 58, 0.12);
+}
+.trip-scene-banner .trip-scene { aspect-ratio: 800 / 190; }
+.trip-scene-banner-copy {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  display: grid;
+  gap: 2px;
+  max-width: calc(100% - 150px);
+  padding: 9px 14px;
+  border: 2px solid #26303a;
+  border-radius: 15px;
+  background: rgba(255, 253, 247, 0.94);
+  pointer-events: none;
+}
+.trip-scene-banner-copy strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trip-scene-banner-copy span { font-size: 11px; font-weight: 600; color: #5d6a66; }
+.trip-scene-banner-countdown {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: grid;
+  justify-items: center;
+  padding: 8px 14px;
+  border: 2px solid #26303a;
+  border-radius: 15px;
+  background: #ffd34d;
+  color: #26303a;
+  pointer-events: none;
+}
+.trip-scene-banner-countdown strong { font-size: 21px; line-height: 1.1; }
+.trip-scene-banner-countdown span { font-size: 10.5px; font-weight: 700; }
+
+@media (max-width: 720px) {
+  .trip-hero-scene { aspect-ratio: 800 / 360; }
+  .trip-hero-body { flex-direction: column; gap: 14px; padding: 16px; }
+  .trip-hero-countdown {
+    width: 100%;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    justify-items: start;
+    column-gap: 10px;
+    padding: 12px 16px;
+    text-align: left;
+  }
+  .trip-hero-countdown strong { font-size: 34px; }
+  .trip-hero-cta { margin-top: 0; justify-self: end; }
+  .trip-hero-detail { white-space: normal; }
+  .trip-scene-banner .trip-scene { aspect-ratio: 800 / 260; }
+  .trip-scene-banner-copy { left: 10px; bottom: 10px; max-width: calc(100% - 128px); padding: 7px 11px; }
+  .trip-scene-banner-copy strong { font-size: 14px; }
+  .trip-scene-banner-countdown { right: 10px; bottom: 10px; padding: 6px 11px; }
+  .scene-snow:nth-of-type(odd) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-scene * { animation: none !important; }
+  .scene-plane { transform: translate(180px, 60px); }
+  .scene-train { transform: translateX(240px); }
+}

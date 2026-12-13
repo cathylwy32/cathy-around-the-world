@@ -1,9 +1,10 @@
 'use client'
 
-import { ArrowRight, CalendarHeart, Download, Share, X } from 'lucide-react'
+import { Download, Share, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useTrips } from '@/lib/store'
+import { TripHeroCard } from './TripHero'
 
 /** Register the conservative service worker (production only). */
 export function PwaRegister() {
@@ -98,9 +99,11 @@ export function InstallAppCard() {
 }
 
 /**
- * One-tap shortcut back into the trip being planned: the active trip,
- * on the last day viewed. This is the first thing on the home page so
- * opening the app on a phone lands one tap from editing.
+ * One-tap shortcut back into the trip being planned, as an animated
+ * travel-journal hero card: the active trip on the last day viewed,
+ * with its date range, departure countdown and tag chips. This is the
+ * first thing on the home page so opening the app on a phone lands
+ * one tap from editing.
  */
 export function ContinueTripShortcut() {
   const router = useRouter()
@@ -126,21 +129,11 @@ export function ContinueTripShortcut() {
   const firstActivity = plan?.activities[0]
 
   return (
-    <button
-      type="button"
-      className="continue-trip-card"
-      onClick={() => router.push(`/trip/${trip.id}?day=${day}`)}
-      aria-label={`繼續你嘅行程：${trip.title} Day ${day}`}
-    >
-      <span className="continue-trip-icon"><CalendarHeart size={22} /></span>
-      <span className="continue-trip-copy">
-        <small>繼續你嘅行程</small>
-        <strong>{trip.title} · Day {day}</strong>
-        <span>
-          {plan ? `${plan.date}${firstActivity ? ` · ${firstActivity.time} ${firstActivity.location}` : ' · 撳入去繼續 plan'}` : '撳入去繼續 plan'}
-        </span>
-      </span>
-      <ArrowRight size={20} className="continue-trip-arrow" />
-    </button>
+    <TripHeroCard
+      trip={trip}
+      day={day}
+      detail={plan ? `${plan.date}${firstActivity ? ` · ${firstActivity.time} ${firstActivity.location}` : ' · 撳入去繼續 plan'}` : '撳入去繼續 plan'}
+      onOpen={() => router.push(`/trip/${trip.id}?day=${day}`)}
+    />
   )
 }

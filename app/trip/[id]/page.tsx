@@ -11,6 +11,7 @@ import { ActivityModal } from '@/components/Modals'
 import { SharedTripPanel } from '@/components/SharedTripPanel'
 import { StickerHeartButton } from '@/components/StickerHeartButton'
 import { WeatherSyncCard } from '@/components/WeatherSyncCard'
+import { TripSceneBanner } from '@/components/TripHero'
 import { formatDate, WeatherIcon } from '@/components/WeatherIcon'
 import { tripDayPageKey } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
@@ -90,6 +91,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
         </div>
       </div>
 
+      <TripSceneBanner trip={trip} />
       <WeatherSyncCard tripId={trip.id} defaultCity={defaultCity} />
       <SharedTripPanel trip={trip} compact />
       {isViewer && <div className="shared-notice" role="status">{trip.sharedRemoved ? '你已被行程主人移出呢趟行程，唔可以再編輯；本機副本會保留俾你睇。' : '唯讀模式：你可以睇呢趟行程，但唔可以修改。想一齊 plan 就叫旅程主人改返可以編輯。'}</div>}
