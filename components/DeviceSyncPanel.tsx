@@ -96,7 +96,7 @@ export function DeviceSyncPanel() {
           </button>
         </div>
         <p className="muted-small">
-          已經喺另一部機開啟咗？貼上嗰邊嘅同步連結或者同步碼，連結呢部機：
+          已經喺另一部機開啟咗？貼上嗰邊嘅同步連結或者同步碼，連結呢部機：手機主畫面 app 同瀏覽器係分開儲存，要喺主畫面 app 入面貼上一次，先會同步。
         </p>
         <div className="shared-start-row">
           <input
