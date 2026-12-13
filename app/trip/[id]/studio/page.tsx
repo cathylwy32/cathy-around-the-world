@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { StickerLibraryPanel } from '@/components/StickerLibraryPanel'
 import { isSharedReadOnly } from '@/lib/shared-trip'
 import { stickerImageSrc } from '@/lib/shared-sync'
-import { getStickerPages, normalizeStudioTargetPage, pageKeyToRoute, parseTripPageKey, stickerPageKeyMatches, tripDayPageKey } from '@/lib/sticker-utils'
+import { getStickerPages, normalizeStudioTargetPage, pageKeyToRoute, parseTripPageKey, resolveStickerLayout, stickerDeviceForWidth, stickerPageKeyMatches, tripDayPageKey } from '@/lib/sticker-utils'
 import { useTrips } from '@/lib/store'
 
 export default function StudioPage({ params }: { params: { id: string } }) {
@@ -14,6 +14,16 @@ export default function StudioPage({ params }: { params: { id: string } }) {
   const { getTrip, setStudioTargetPage, setStickerEditOpen, setStickersLockedForPage, setSelectedStickerId, selectedStickerId, updateSticker, deleteSticker, currentTripDay } = useTrips()
   const trip = getTrip(params.id)
   const [targetPage, setTargetPage] = useState(tripDayPageKey(params.id, 1))
+  // Phone/desktop sticker layouts are saved separately; the studio
+  // follows whichever device it is opened on (<=700px = phone layout).
+  const [pageWidth, setPageWidth] = useState(1100)
+  useEffect(() => {
+    const measure = () => setPageWidth(document.documentElement.clientWidth || window.innerWidth)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  const stickerDevice = stickerDeviceForWidth(pageWidth)
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('page')
@@ -121,7 +131,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
             <div className="studio-canvas">
               <div className="studio-canvas-head">
                 <h2>自由貼貼紙畫布</h2>
-                <p>呢一頁嘅貼紙整齊排列喺下面，撳一張可以選取、固定或者刪除；想睇實際頁面排版，按右上角「去該頁直接對位」。</p>
+                <p>呢一頁嘅貼紙整齊排列喺下面，撳一張可以選取、固定或者刪除；想睇實際頁面排版，按右上角「去該頁直接對位」。手機版同電腦版貼紙位置分開儲存，而家編輯緊{stickerDevice === 'mobile' ? '手機版' : '電腦版'}位置，唔會影響另一邊。</p>
               </div>
               <div className="studio-canvas-grid">
                 {[...placed].sort((a, b) => a.zIndex - b.zIndex).map((sticker) => (
@@ -135,6 +145,7 @@ export default function StudioPage({ params }: { params: { id: string } }) {
                       <img src={stickerImageSrc(trip, sticker)} alt={sticker.name} draggable={false} loading="lazy" decoding="async" />
                     </div>
                     <span className="studio-canvas-name">{sticker.name}</span>
+                    <span className="studio-canvas-name">{stickerDevice === 'mobile' ? '手機版' : '電腦版'} {Math.round(resolveStickerLayout(sticker, stickerDevice, pageWidth).width)}px</span>
                     {!readOnly && (
                     <div className="studio-canvas-actions">
                       <button

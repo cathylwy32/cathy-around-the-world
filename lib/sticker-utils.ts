@@ -1,4 +1,4 @@
-import { Sticker, Trip } from './types'
+import { Sticker, StickerDeviceLayout, Trip } from './types'
 
 /**
  * Sticker coordinates (document-anchored, journal style):
@@ -42,7 +42,7 @@ export function stickerDisplayScale(pageWidth: number): number {
  * all), preserving the exact desktop layout.
  */
 export function stickerDisplayLeftPx(
-  sticker: Pick<Sticker, 'x' | 'xRatio' | 'width'>,
+  sticker: { x?: number; xRatio?: number; width: number },
   pageWidth: number,
 ): number {
   const safePageWidth = Math.max(1, pageWidth)
@@ -52,6 +52,91 @@ export function stickerDisplayLeftPx(
   const displayWidth = Math.max(1, sticker.width * scale)
   const maxLeft = Math.max(2, safePageWidth - displayWidth - 2)
   return Math.min(maxLeft, Math.max(2, rawLeft))
+}
+
+
+/**
+ * Phone and desktop keep separate sticker layouts: a sticker dragged
+ * into place on the phone must not move on the computer (and vice
+ * versa), because the two layouts rarely line up. One width standard
+ * everywhere (overlay, drag, resize, studio): <=700px is the phone
+ * layout, anything wider is desktop. Resizing across the breakpoint
+ * switches which layout is shown.
+ */
+export const STICKER_MOBILE_MAX_WIDTH = 700
+export type StickerDevice = 'mobile' | 'desktop'
+export function stickerDeviceForWidth(pageWidth: number): StickerDevice {
+  return pageWidth <= STICKER_MOBILE_MAX_WIDTH ? 'mobile' : 'desktop'
+}
+
+function validLayout(layout: StickerDeviceLayout | undefined): layout is StickerDeviceLayout {
+  return Boolean(
+    layout &&
+      Number.isFinite(layout.xRatio) &&
+      Number.isFinite(layout.y) &&
+      Number.isFinite(layout.width) &&
+      Number.isFinite(layout.height) &&
+      layout.width > 0 &&
+      layout.height > 0,
+  )
+}
+
+/**
+ * Layout to render on a device. Legacy stickers (and stickers only
+ * ever arranged on the other device) fall back to the shared base
+ * xRatio/y/width/height, so both screens start from the same spot and
+ * only diverge once that device drags/resizes the sticker.
+ */
+export function resolveStickerLayout(
+  sticker: Pick<Sticker, 'x' | 'xRatio' | 'y' | 'width' | 'height' | 'positions'>,
+  device: StickerDevice,
+  pageWidth = 1100,
+): StickerDeviceLayout {
+  const own = sticker.positions?.[device]
+  if (validLayout(own)) return own
+  return {
+    xRatio:
+      typeof sticker.xRatio === 'number' && Number.isFinite(sticker.xRatio)
+        ? sticker.xRatio
+        : (sticker.x || 0) / Math.max(1, pageWidth),
+    y: sticker.y || 0,
+    width: sticker.width,
+    height: sticker.height,
+  }
+}
+
+/**
+ * Patch that writes a layout for one device only, preserving the
+ * other device's layout. Desktop writes also mirror into the shared
+ * base fields so older clients (which know nothing about positions)
+ * still see the desktop arrangement; mobile writes leave the base
+ * untouched so they never shift the desktop/legacy view.
+ */
+export function stickerLayoutPatch(
+  existingPositions: Sticker['positions'],
+  device: StickerDevice,
+  layout: StickerDeviceLayout,
+  pageWidth: number,
+): Partial<Sticker> {
+  const positions = { ...existingPositions, [device]: layout }
+  if (device === 'mobile') return { positions, coordinateSpace: 'document' }
+  return {
+    positions,
+    x: Math.round(layout.xRatio * Math.max(1, pageWidth)),
+    xRatio: layout.xRatio,
+    y: layout.y,
+    width: layout.width,
+    height: layout.height,
+    coordinateSpace: 'document',
+  }
+}
+
+/** Positions for a freshly placed sticker: only the current device. */
+export function initialStickerPositions(
+  device: StickerDevice,
+  layout: StickerDeviceLayout,
+): NonNullable<Sticker['positions']> {
+  return { [device]: layout }
 }
 
 export function isLegacySticker(sticker: Sticker): boolean {
@@ -67,7 +152,7 @@ export function migrateSticker(sticker: Sticker, pageWidth: number): Sticker {
 }
 
 /** Left offset in px for a sticker at a given page width. */
-export function stickerLeftPx(sticker: Pick<Sticker, 'x' | 'xRatio'>, pageWidth: number): number {
+export function stickerLeftPx(sticker: { x?: number; xRatio?: number }, pageWidth: number): number {
   if (typeof sticker.xRatio === 'number' && Number.isFinite(sticker.xRatio)) return sticker.xRatio * pageWidth
   return sticker.x || 0
 }

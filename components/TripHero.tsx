@@ -56,11 +56,26 @@ export function TripHeroCard({
   )
 }
 
-/** Compact animated banner for the top of the trip page. */
+/**
+ * Animated banner for the top of the trip page, with the trip name,
+ * date range and yellow departure-countdown card in an info bar
+ * BELOW the illustration (never covering the artwork).
+ */
 export function TripSceneBanner({ trip }: { trip: Trip }) {
+  const countdown = departureCountdown(trip)
   return (
     <section className="trip-scene-banner" aria-label={`${trip.title} 旅行手帖橫額`}>
       <AnimatedTripScene compact />
+      <div className="trip-scene-banner-info">
+        <div className="trip-scene-banner-copy">
+          <strong>{trip.title}</strong>
+          <span>{formatTripDateRange(trip)}</span>
+        </div>
+        <div className="trip-scene-banner-countdown">
+          <strong>{countdown.headline}</strong>
+          <span>{countdown.caption}</span>
+        </div>
+      </div>
     </section>
   )
 }

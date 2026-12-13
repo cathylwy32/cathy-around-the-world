@@ -3,7 +3,7 @@
 import { Check, Lock, Plus, Search, Sparkles, Trash2, Unlock, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { PRESET_STICKER_CATEGORIES, PRESET_STICKERS, PresetSticker, PresetStickerCategory } from '@/lib/preset-stickers'
-import { placementFromClientPoint, readStickerImage, stickerDisplayScale, stickerPageKeyMatches } from '@/lib/sticker-utils'
+import { initialStickerPositions, placementFromClientPoint, readStickerImage, stickerDeviceForWidth, stickerDisplayScale, stickerPageKeyMatches } from '@/lib/sticker-utils'
 import { isSharedReadOnly } from '@/lib/shared-trip'
 import { stickerImageSrc } from '@/lib/shared-sync'
 import { PhotoStickerMaker, type MadePhotoSticker } from './PhotoStickerMaker'
@@ -92,6 +92,14 @@ export function StickerLibraryPanel({ trip, targetPage, compact = false }: Stick
       height: data.height,
       rotation: data.rotation,
       ...placement,
+      // Placed from this device: save its layout for this device only;
+      // the other device falls back to the shared base until arranged.
+      positions: initialStickerPositions(stickerDeviceForWidth(pageWidth), {
+        xRatio: placement.xRatio,
+        y: placement.y,
+        width: data.width,
+        height: data.height,
+      }),
       zIndex: highest + 1,
       kind: 'placed',
       pageKey: targetPage,

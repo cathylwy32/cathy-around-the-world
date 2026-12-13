@@ -86,6 +86,29 @@ function sanitizePageKey(raw: string): string | undefined {
   return raw
 }
 
+
+function sanitizeStickerLayout(input: unknown): { xRatio: number; y: number; width: number; height: number } | undefined {
+  if (!input || typeof input !== 'object') return undefined
+  const layout = input as Record<string, unknown>
+  const xRatio = layout.xRatio
+  if (typeof xRatio !== 'number' || !Number.isFinite(xRatio)) return undefined
+  return {
+    xRatio: clamp(xRatio, -1, 1),
+    y: clamp(num(layout.y), -10_000, 200_000),
+    width: clamp(num(layout.width, 120), 8, 2000),
+    height: clamp(num(layout.height, 120), 8, 2000),
+  }
+}
+
+function sanitizeStickerPositions(input: unknown) {
+  if (!input || typeof input !== 'object') return undefined
+  const raw = input as Record<string, unknown>
+  const mobile = sanitizeStickerLayout(raw.mobile)
+  const desktop = sanitizeStickerLayout(raw.desktop)
+  if (!mobile && !desktop) return undefined
+  return { ...(mobile ? { mobile } : {}), ...(desktop ? { desktop } : {}) }
+}
+
 function sanitizeStickers(input: unknown): Trip['stickers'] {
   let inlineBudget = MAX_INLINE_STICKER_TOTAL
   return arr<Record<string, unknown>>(input, MAX_SHARED_STICKERS)
@@ -126,6 +149,9 @@ function sanitizeStickers(input: unknown): Trip['stickers'] {
         pageKey: sanitizePageKey(pageKey),
         locked: Boolean(sticker.locked),
         cloudFileId: isValidFileId(sticker.cloudFileId) ? sticker.cloudFileId : undefined,
+        // Per-device layouts sync too, so friends' phones and computers
+        // each show their own arrangement. Older clients ignore this.
+        positions: sanitizeStickerPositions(sticker.positions),
       }
     })
 }
@@ -267,6 +293,12 @@ export function mergeRemoteTrip(local: Trip, remote: Trip): Trip {
       }
       if (!merged.src && !merged.cloudFileId && localCopy.src) {
         merged.src = localCopy.src
+      }
+      // Per-device layouts: if the cloud copy has none yet (older
+      // client pushed, or this device's arrangement is still syncing),
+      // keep the local ones instead of wiping the phone/desktop split.
+      if (!merged.positions && localCopy.positions) {
+        merged.positions = localCopy.positions
       }
       // A local document-coordinate migration wins over stale viewport
       // coordinates from the cloud, so stickers do not jump or loop.

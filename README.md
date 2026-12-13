@@ -46,8 +46,8 @@ docker run --rm -p 3000:3000 cathy-around-the-world
   真實日期範圍、黃色「X 天後出發」倒數卡（按 startDate 真計，今日出發/
   旅途中/已完成各有文案）同按旅程資料生成嘅標籤 chips（如白川鄉點燈、
   朋友一齊 plan、天數、已 plan 行程數）；成張卡即「繼續你嘅行程」捷徑，
-  一撳直達最後睇緊嗰一日。行程頁頂有同一場景嘅 compact 橫額
-  （旅程名 + 日期 + 倒數）。
+  一撳直達最後睇緊嗰一日。行程頁頂有同一場景嘅橫額，插畫下面
+  有資訊列（旅程名 + 日期範圍 + 黃色倒數卡），唔壓住幅圖。
 - **手機安裝（PWA）**：可加到手機主畫面（manifest + icons + 保守 service
   worker：`/api/*` 永遠 network、頁面 network-first、靜態資產 cache-first），
   之後一撳圖示就入 app，唔使再搵連結。手機首頁有安裝入口卡
@@ -133,3 +133,5 @@ components/     共用元件（AppShell、活動卡、天氣卡、貼紙、modal
 lib/            store（localStorage）、types、fx / map-utils / weather-utils
 public/         靜態檔案
 ```
+
+- **貼紙位置分裝置**：手機版（闊度 ≤700px）同電腦版貼紙位置／大小分開儲存（`positions.mobile` / `positions.desktop`），一邊拖啱位唔影響另一邊；舊貼紙兩邊共用原位置做起點，雲端分享會同步兩邊版面。
