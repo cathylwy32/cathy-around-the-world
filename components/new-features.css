@@ -2144,10 +2144,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @keyframes scene-route-dash { to { stroke-dashoffset: -34; } }
 .scene-plane { animation: scene-plane-fly 17s linear infinite; will-change: transform; }
 @keyframes scene-plane-fly {
-  0% { transform: translate(-150px, 96px); }
-  35% { transform: translate(240px, 52px); }
-  65% { transform: translate(520px, 78px); }
-  100% { transform: translate(880px, 40px); }
+  0% { transform: translate(-190px, 96px); }
+  35% { transform: translate(380px, 58px); }
+  65% { transform: translate(760px, 86px); }
+  100% { transform: translate(1290px, 52px); }
 }
 .scene-plane-bob { animation: scene-plane-bob 2.8s ease-in-out infinite alternate; }
 @keyframes scene-plane-bob {
@@ -2161,16 +2161,42 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   0%, 100% { opacity: 1; }
   50% { opacity: 0.68; }
 }
-.scene-train { animation: scene-train-cross 21s linear infinite; will-change: transform; }
+.scene-train { animation: scene-train-cross 18s linear infinite; will-change: transform; }
 @keyframes scene-train-cross {
-  from { transform: translateX(-400px); }
-  to { transform: translateX(840px); }
+  from { transform: translateX(-580px); }
+  to { transform: translateX(1270px); }
+}
+/* Doudou chases the train on the same loop, staying right behind it */
+.scene-doudou { animation: scene-doudou-chase 18s linear infinite; will-change: transform; }
+@keyframes scene-doudou-chase {
+  from { transform: translateX(-910px); }
+  to { transform: translateX(940px); }
+}
+.scene-doudou-bob { animation: scene-doudou-bob 0.42s ease-in-out infinite alternate; }
+@keyframes scene-doudou-bob {
+  from { transform: translateY(0) rotate(-1.2deg); }
+  to { transform: translateY(-13px) rotate(1.2deg); }
+}
+.scene-smoke { animation: scene-smoke-puff 2.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.scene-smoke-b { animation-delay: -0.8s; }
+.scene-smoke-c { animation-delay: -1.6s; }
+@keyframes scene-smoke-puff {
+  from { transform: translate(0, 0) scale(0.92); opacity: 0.85; }
+  to { transform: translate(-14px, -12px) scale(1.1); opacity: 1; }
+}
+.scene-snow-glyph { animation: scene-snow-glyph-fall 9s linear infinite; will-change: transform; }
+.scene-snow-glyph-b { animation-duration: 11s; animation-delay: -4s; }
+.scene-snow-glyph-c { animation-duration: 8s; animation-delay: -2s; }
+@keyframes scene-snow-glyph-fall {
+  0% { transform: translate3d(0, -30px, 0) rotate(0deg); }
+  50% { transform: translate3d(18px, 130px, 0) rotate(90deg); }
+  100% { transform: translate3d(-10px, 290px, 0) rotate(180deg); }
 }
 .scene-snow { animation-name: scene-snow-fall; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
 @keyframes scene-snow-fall {
   0% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(var(--scene-sway, 16px), 195px, 0); }
-  100% { transform: translate3d(calc(var(--scene-sway, 16px) * -0.6), 392px, 0); }
+  50% { transform: translate3d(var(--scene-sway, 16px), 280px, 0); }
+  100% { transform: translate3d(calc(var(--scene-sway, 16px) * -0.6), 560px, 0); }
 }
 
 .trip-hero-card {
@@ -2188,7 +2214,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .trip-hero-card:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(38, 48, 58, 0.18); }
-.trip-hero-scene { display: block; aspect-ratio: 800 / 300; overflow: hidden; border-bottom: 2.5px solid #26303a; }
+.trip-hero-scene { display: block; aspect-ratio: 1200 / 520; overflow: hidden; border-bottom: 2.5px solid #26303a; }
 .trip-hero-body {
   display: flex;
   align-items: stretch;
@@ -2259,7 +2285,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 22px;
   box-shadow: 0 10px 26px rgba(38, 48, 58, 0.12);
 }
-.trip-scene-banner .trip-scene { aspect-ratio: 800 / 190; }
+.trip-scene-banner .trip-scene { aspect-ratio: 1200 / 520; }
 .trip-scene-banner-copy {
   position: absolute;
   left: 16px;
@@ -2299,7 +2325,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .trip-scene-banner-countdown span { font-size: 10.5px; font-weight: 700; }
 
 @media (max-width: 720px) {
-  .trip-hero-scene { aspect-ratio: 800 / 360; }
+  .trip-hero-scene { aspect-ratio: 1200 / 520; }
   .trip-hero-body { flex-direction: column; gap: 14px; padding: 16px; }
   .trip-hero-countdown {
     width: 100%;
@@ -2313,7 +2339,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .trip-hero-countdown strong { font-size: 34px; }
   .trip-hero-cta { margin-top: 0; justify-self: end; }
   .trip-hero-detail { white-space: normal; }
-  .trip-scene-banner .trip-scene { aspect-ratio: 800 / 260; }
+  .trip-scene-banner .trip-scene { aspect-ratio: 1200 / 520; }
   .trip-scene-banner-copy { left: 10px; bottom: 10px; max-width: calc(100% - 128px); padding: 7px 11px; }
   .trip-scene-banner-copy strong { font-size: 14px; }
   .trip-scene-banner-countdown { right: 10px; bottom: 10px; padding: 6px 11px; }
@@ -2321,6 +2347,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (prefers-reduced-motion: reduce) {
   .trip-scene * { animation: none !important; }
-  .scene-plane { transform: translate(180px, 60px); }
-  .scene-train { transform: translateX(240px); }
+  .scene-plane { transform: translate(980px, 62px); }
+  .scene-train { transform: translateX(660px); }
+  .scene-doudou { transform: translateX(330px); }
 }
