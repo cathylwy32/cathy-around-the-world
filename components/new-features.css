@@ -2394,3 +2394,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   .trip-scene-cloud, .trip-scene-snow, .trip-scene-sparkle { animation: none !important; }
 }
+
+/* Train + Doudou sprite crossing the banner */
+.trip-scene-train {
+  position: absolute;
+  left: 0;
+  bottom: 1.5%;
+  width: 64%;
+  animation: trip-scene-train-cross 16s linear infinite;
+  will-change: transform;
+}
+.trip-scene-train > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: trip-scene-train-bob 0.45s ease-in-out infinite alternate;
+}
+@keyframes trip-scene-train-cross {
+  0% { transform: translateX(-108%); }
+  100% { transform: translateX(172%); }
+}
+@keyframes trip-scene-train-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.7%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-scene-train, .trip-scene-train > img { animation: none !important; }
+  .trip-scene-train { transform: translateX(52%); }
+}

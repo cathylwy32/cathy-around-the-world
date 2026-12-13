@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { BANNER_IMAGE } from '@/lib/banner-image'
+import { BANNER_IMAGE, BANNER_SPRITE } from '@/lib/banner-image'
 
 /**
  * Animated travel-journal banner using the exact illustration Cathy
@@ -44,6 +44,7 @@ export function AnimatedTripScene({ compact = false }: { compact?: boolean }) {
   return (
     <div className="trip-scene-art" aria-hidden="true">
       <img src={BANNER_IMAGE} alt="" draggable={false} />
+      <span className="trip-scene-train"><img src={BANNER_SPRITE} alt="" draggable={false} /></span>
       <span className="trip-scene-cloud cloud-a" />
       <span className="trip-scene-cloud cloud-b" />
       <span className="trip-scene-cloud cloud-c" />
